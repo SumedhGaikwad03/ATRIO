@@ -1,8 +1,7 @@
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
-import mongoose from "mongoose";
-import Room from "./models/room.js";
 import User from "./models/User_Model.js";
+import assertRoomMember from "./utils/verifyRoomMember.js";
 import { ALLOWED_ORIGINS } from "./config/cors.js";
 
 let ioInstance = null;
@@ -102,17 +101,9 @@ export const initSocket = (server) => {
     // JOIN ROOM
     socket.on("join_room", async (roomId) => {
       try {
-        if (!mongoose.Types.ObjectId.isValid(roomId)) {
-          return socket.emit("socket_error", { message: "Invalid room ID" });
-        }
-
-        const room = await Room.findOne({
-          _id: roomId,
-          members: socket.userId
-        }).lean();
-
+        const { room, error } = await assertRoomMember(roomId, socket.userId, { lean: true });
         if (!room) {
-          return socket.emit("socket_error", { message: "Access denied" });
+          return socket.emit("socket_error", { message: error.message });
         }
 
         const roomKey = roomId.toString();

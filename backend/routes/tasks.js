@@ -1,8 +1,8 @@
 import express from "express";
 import mongoose from "mongoose";
 import Task from "../models/task.js";
-import Room from "../models/room.js";
 import authMiddleware from "../middleware/auth.js";
+import assertRoomMember from "../utils/verifyRoomMember.js";
 import { getIO } from "../socket.js";
 
 const router = express.Router();
@@ -14,17 +14,9 @@ router.get("/:roomId/tasks", authMiddleware, async (req, res) => {
   try {
     const { roomId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(roomId)) {
-      return res.status(400).json({ message: "Invalid room ID" });
-    }
-
-    const room = await Room.findOne({
-      _id: roomId,
-      members: req.userId
-    });
-
-    if (!room) {
-      return res.status(403).json({ message: "Access denied" });
+    const { error } = await assertRoomMember(roomId, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
     }
 
     const tasks = await Task.find({ room: roomId })
@@ -36,13 +28,11 @@ router.get("/:roomId/tasks", authMiddleware, async (req, res) => {
       .populate("createdBy", "username");
 
     res.json(tasks);
-
   } catch (error) {
     console.error("Error fetching tasks:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 });
-
 
 /*
   CREATE task
@@ -52,24 +42,16 @@ router.post("/:roomId/tasks", authMiddleware, async (req, res) => {
     const { roomId } = req.params;
     const { text } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(roomId)) {
-      return res.status(400).json({ message: "Invalid room ID" });
-    }
-
     if (typeof text !== "string" || !text.trim()) {
       return res.status(400).json({ message: "Task text required" });
     }
 
-    const io = getIO();
-
-    const room = await Room.findOne({
-      _id: roomId,
-      members: req.userId
-    });
-
-    if (!room) {
-      return res.status(403).json({ message: "Access denied" });
+    const { error } = await assertRoomMember(roomId, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
     }
+
+    const io = getIO();
 
     let task = await Task.create({
       room: roomId,
@@ -81,13 +63,11 @@ router.post("/:roomId/tasks", authMiddleware, async (req, res) => {
     io.to(roomId.toString()).emit("task_created", task);
 
     res.status(201).json(task);
-
   } catch (error) {
     console.error("Error creating task:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 });
-
 
 /*
   UPDATE task (toggle complete or edit text)
@@ -102,18 +82,13 @@ router.put("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
     }
 
     const task = await Task.findById(taskId);
-
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
     }
 
-    const room = await Room.findOne({
-      _id: task.room,
-      members: req.userId
-    });
-
-    if (!room) {
-      return res.status(403).json({ message: "Access denied" });
+    const { error } = await assertRoomMember(task.room, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
     }
 
     // reject blank task text edits upfront instead of letting Mongoose throw a 500
@@ -135,18 +110,15 @@ router.put("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
     const populatedTask = await Task.findById(task._id)
       .populate("createdBy", "username");
 
-
     const io = getIO();
-    io.to(task.room.toString()).emit("task_updated", populatedTask  ) ;
+    io.to(task.room.toString()).emit("task_updated", populatedTask);
 
     res.json(populatedTask);
-
   } catch (error) {
     console.error("Error updating task:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 });
-
 
 /*
   DELETE task
@@ -160,18 +132,13 @@ router.delete("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
     }
 
     const task = await Task.findById(taskId);
-
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
     }
 
-    const room = await Room.findOne({
-      _id: task.room,
-      members: req.userId
-    });
-
-    if (!room) {
-      return res.status(403).json({ message: "Access denied" });
+    const { error } = await assertRoomMember(task.room, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
     }
 
     await task.deleteOne();
@@ -180,13 +147,10 @@ router.delete("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
     io.to(task.room.toString()).emit("task_deleted", taskId);
 
     res.status(204).send();
-
   } catch (error) {
     console.error("Error deleting task:", error);
     res.status(500).json({ message: "Internal server error" });
   }
 });
-
-
 
 export default router;

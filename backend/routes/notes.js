@@ -4,19 +4,14 @@ import authMiddleware from '../middleware/auth.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import Note from '../models/note.js';
-import Room from '../models/room.js';
-import { getIO } from '../socket.js'; // 🔌 we get socket instance safely from singleton // 
+import assertRoomMember from '../utils/verifyRoomMember.js';
+import { getIO } from '../socket.js'; // 🔌 we get socket instance safely from singleton
 
-const router = express.Router(); // it is there to create a new router object that can be used to define routes for the notes resource.
-// also modulate the routes code and use this router object to handle all the routes related to notes. 
-// and then we can export this router object and use it in the main server.js file to register the routes.
+const router = express.Router();
 
-
-// this is made to add a note
+// add a note inside a verified room
 router.post('/add', authMiddleware, async (req, res) => {
-
   try {
-
     const { title, content, roomId } = req.body;
 
     if (
@@ -30,25 +25,9 @@ router.post('/add', authMiddleware, async (req, res) => {
       });
     }
 
-    // reject missing or invalid roomIds cleanly before hitting Mongoose
-    if (!roomId || !mongoose.Types.ObjectId.isValid(roomId)) {
-      return res.status(400).json({
-        message: "Invalid room ID"
-      });
-    }
-
-    // we verfy if user has acess to add notes to this room 
-    const room = await Room.findOne({
-      _id: roomId,
-      members: req.userId
-    });
-
-    if (!room) {
-
-      return res.status(403).json({
-        message: "You do not have access to this room"
-      });
-
+    const { error } = await assertRoomMember(roomId, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
     }
 
     const note = await Note.create({
@@ -56,8 +35,7 @@ router.post('/add', authMiddleware, async (req, res) => {
       content: content.trim(),
       user: req.userId,
       room: roomId
-    }); // we are getting user id from token and then we are using 
-       // that user id to create a note for that user only
+    });
 
     // 🔌 emit real-time events
     const populatedNote = await note.populate("user", "username");
@@ -66,26 +44,16 @@ router.post('/add', authMiddleware, async (req, res) => {
     io.to(roomId.toString()).emit("note_created", populatedNote);
 
     res.status(201).json(populatedNote);
-
-    console.log("note added");
-
   } catch (error) {
-
     console.error("Error adding note:", error);
-
     res.status(500).json({
       message: "Internal server error"
     });
-
   }
-
 });
 
-
 router.put('/update/:id', authMiddleware, async (req, res) => {
-
   try {
-
     const { id } = req.params;
     const { title, content } = req.body;
 
@@ -96,23 +64,16 @@ router.put('/update/:id', authMiddleware, async (req, res) => {
     }
 
     const note = await Note.findById(id);
-
     if (!note) {
       return res.status(404).json({
         message: "Note not found"
       });
     }
 
-    // 🔐 Check room membership instead of ownership
-    const room = await Room.findOne({
-      _id: note.room,
-      members: req.userId
-    });
-
-    if (!room) {
-      return res.status(403).json({
-        message: "You do not have access to this room"
-      });
+    // 🔐 Check room membership instead of creator ownership
+    const { error } = await assertRoomMember(note.room, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
     }
 
     // validate updated title/content so edits cannot save empty strings or invalid types
@@ -141,27 +102,16 @@ router.put('/update/:id', authMiddleware, async (req, res) => {
     io.to(note.room.toString()).emit("note_updated", populatedNote);
 
     res.status(200).json(populatedNote);
-
-    console.log("note updated");
-
   } catch (error) {
-
     console.error("Error updating note:", error);
-
     res.status(500).json({
       message: "Internal server error"
     });
-
   }
-
 });
 
-
-
 router.delete('/delete/:id', authMiddleware, async (req, res) => {
-
   try {
-
     const { id } = req.params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -171,46 +121,31 @@ router.delete('/delete/:id', authMiddleware, async (req, res) => {
     }
 
     const note = await Note.findById(id);
-
     if (!note) {
       return res.status(404).json({
         message: "Note not found"
       });
     }
 
-    // 🔐 Check room membership instead of ownership
-    const room = await Room.findOne({
-      _id: note.room,
-      members: req.userId
-    });
-
-    if (!room) {
-      return res.status(403).json({
-        message: "You do not have access to this room"
-      });
+    // 🔐 Check room membership instead of creator ownership
+    const { error } = await assertRoomMember(note.room, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
     }
 
     const roomId = note.room;
-
     await note.deleteOne();
 
-    console.log("Note deleted");
-
     const io = getIO();
-    io.to(roomId.toString()).emit("note_deleted", id);// used to emit the note has been deleted
+    io.to(roomId.toString()).emit("note_deleted", id); // notify peers the note was removed
 
     res.status(204).send();
-
   } catch (error) {
-
     console.error("Error deleting note:", error);
-
     res.status(500).json({
       message: "Internal server error"
     });
-
   }
-
 });
 
 export default router;
