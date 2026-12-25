@@ -16,16 +16,21 @@ export function useNotes(roomId) {
   };
 
   const createNote = async (title, content) => {
-    if (!title?.trim() || !content?.trim()) return;
+    const trimmedTitle = typeof title === "string" ? title.trim() : "";
+    const trimmedContent = typeof content === "string" ? content.trim() : "";
+    if (!trimmedTitle || !trimmedContent) return;
 
-    // optimistic UI → show note instantly before server confirms
-    const tempId = "temp-" + Date.now();
+    // use a random suffix alongside timestamp so rapid creates never share the same tempId
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const optimisticNote = {
       _id: tempId,
-      title: title.trim(),
-      content: content.trim(),
-      roomId,
-      createdBy: { _id: currentUserId },
+      title: trimmedTitle,
+      content: trimmedContent,
+      room: roomId,
+      user: {
+        _id: currentUserId,
+        username: localStorage.getItem("username"),
+      },
       isOptimistic: true
     };
 
@@ -33,15 +38,18 @@ export function useNotes(roomId) {
 
     try {
       const res = await noteService.createNote({
-        title: title.trim(),
-        content: content.trim(),
+        title: trimmedTitle,
+        content: trimmedContent,
         roomId
       });
 
-      // replace temp note with real one from backend
-      setNotes((prev) =>
-        prev.map((n) => (n._id === tempId ? res.data : n))
-      );
+      // replace temp note with real one from backend, or drop temp if socket already delivered it
+      setNotes((prev) => {
+        if (prev.some((n) => String(n._id) === String(res.data._id))) {
+          return prev.filter((n) => n._id !== tempId);
+        }
+        return prev.map((n) => (n._id === tempId ? res.data : n));
+      });
     } catch (err) {
       console.error("Error creating note:", err);
 
@@ -51,35 +59,74 @@ export function useNotes(roomId) {
   };
 
   const deleteNote = async (id) => {
-    const prev = notes;
-    setNotes((p) => p.filter((n) => n._id !== id));
+    let removedNote = null;
+    let removedIndex = -1;
+
+    // keep only the removed note and index so rolling back does not overwrite peer socket changes
+    setNotes((prev) => {
+      removedIndex = prev.findIndex((n) => n._id === id);
+      if (removedIndex !== -1) {
+        removedNote = prev[removedIndex];
+      }
+      return prev.filter((n) => n._id !== id);
+    });
 
     try {
       await noteService.deleteNote(id);
     } catch (err) {
       console.error("Error deleting note:", err);
-      setNotes(prev); // rollback
+      if (removedNote) {
+        setNotes((prev) => {
+          if (prev.some((n) => n._id === id)) return prev;
+          const next = [...prev];
+          const insertAt = Math.min(Math.max(removedIndex, 0), next.length);
+          next.splice(insertAt, 0, removedNote);
+          return next;
+        });
+      }
     }
   };
 
   const updateNote = async (id, title, content) => {
-    const prev = notes;
+    const trimmedTitle = typeof title === "string" ? title.trim() : "";
+    const trimmedContent = typeof content === "string" ? content.trim() : "";
+    if (!trimmedTitle || !trimmedContent) return;
 
-    // optimistic update
-    setNotes((p) =>
-      p.map((n) =>
-        n._id === id ? { ...n, title, content } : n
-      )
+    let previousNote = null;
+
+    // snapshot just this note before applying optimistic update so other notes are untouched on rollback
+    setNotes((prev) =>
+      prev.map((n) => {
+        if (n._id !== id) return n;
+        previousNote = n;
+        return {
+          ...n,
+          title: trimmedTitle,
+          content: trimmedContent,
+          isOptimistic: true,
+        };
+      })
     );
 
     try {
-      await noteService.updateNote(id, {
-        title,
-        content
+      const res = await noteService.updateNote(id, {
+        title: trimmedTitle,
+        content: trimmedContent
       });
+
+      // reconcile with authoritative server response instead of waiting solely on socket broadcast
+      if (res?.data) {
+        setNotes((prev) =>
+          prev.map((n) => (n._id === id ? { ...res.data, isOptimistic: false } : n))
+        );
+      }
     } catch (err) {
       console.error("Error updating note:", err);
-      setNotes(prev); // rollback
+      if (previousNote) {
+        setNotes((prev) =>
+          prev.map((n) => (n._id === id ? previousNote : n))
+        );
+      }
     }
   };
 

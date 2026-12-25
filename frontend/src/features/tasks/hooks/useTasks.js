@@ -15,98 +15,116 @@ export function useTasks(roomId) {
     }
   };
 
+  const createTask = async (text) => {
+    const trimmedText = typeof text === "string" ? text.trim() : "";
+    if (!trimmedText) return;
 
-  const createTask = async(text) => {
-
-    const tempId = "temp-"+Date.now();
+    // add a random suffix alongside timestamp so quick successive tasks never collide on tempId
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     const optimisticTask = {
-    _id: tempId,
-    text,
-    completed: false,
-    createdBy: { _id: getCurrentUserId() },
-    isOptimistic: true
+      _id: tempId,
+      text: trimmedText,
+      completed: false,
+      createdBy: {
+        _id: getCurrentUserId(),
+        username: localStorage.getItem("username"),
+      },
+      isOptimistic: true
+    };
+
+    setTasks((prev) => [...prev, optimisticTask]);
+
+    try {
+      const res = await taskService.createTask(roomId, trimmedText);
+
+      // swap temp task with saved task, or strip temp if socket task_created already arrived first
+      setTasks((prev) => {
+        if (prev.some((t) => String(t._id) === String(res.data._id))) {
+          return prev.filter((t) => t._id !== tempId);
+        }
+        return prev.map((task) => (task._id === tempId ? res.data : task));
+      });
+
+      return res.data;
+    } catch (err) {
+      setTasks((prev) => prev.filter((task) => task._id !== tempId));
+
+      throw err;
+    }
   };
 
-  setTasks(prev => [...prev, optimisticTask]);
+  const updateTask = async (taskId, data) => {
+    let previousTask = null;
 
-  try {
-    const res = await taskService.createTask(roomId, text);
-
-    setTasks(prev =>
-      prev.map(task =>
-        task._id === tempId ? res.data : task
-      )
+    // snapshot only this task so concurrent updates from teammates survive if this request fails
+    setTasks((prev) =>
+      prev.map((task) => {
+        if (task._id !== taskId) return task;
+        previousTask = task;
+        return { ...task, ...data, isOptimistic: true };
+      })
     );
 
-    return res.data;
-  } catch (err) {
-    setTasks(prev =>
-      prev.filter(task => task._id !== tempId)
-    );
+    try {
+      const res = await taskService.updateTask(roomId, taskId, data);
 
-    throw err;
-  }
-};
+      setTasks((prev) =>
+        prev.map((task) =>
+          task._id === taskId
+            ? { ...res.data, isOptimistic: false }
+            : task
+        )
+      );
 
-const updateTask = async (taskId, data) => {
-  const previousTasks = tasks;
+      return res.data;
+    } catch (err) {
+      if (previousTask) {
+        setTasks((prev) =>
+          prev.map((task) => (task._id === taskId ? previousTask : task))
+        );
+      }
+      throw err;
+    }
+  };
 
-  setTasks(prev =>
-    prev.map(task =>
-      task._id === taskId
-        ? { ...task, ...data, isOptimistic: true }
-        : task
-    )
-  );
+  const deleteTask = async (taskId) => {
+    let removedTask = null;
+    let removedIndex = -1;
 
-  try {
-    const res = await taskService.updateTask(roomId, taskId, data);
+    // keep only the deleted task + position so rolling back never overwrites live socket changes
+    setTasks((prev) => {
+      removedIndex = prev.findIndex((task) => task._id === taskId);
+      if (removedIndex !== -1) {
+        removedTask = prev[removedIndex];
+      }
+      return prev.filter((task) => task._id !== taskId);
+    });
 
-    setTasks(prev =>
-      prev.map(task =>
-        task._id === taskId
-          ? { ...res.data, isOptimistic: false }
-          : task
-      )
-    );
+    try {
+      await taskService.deleteTask(roomId, taskId);
+    } catch (err) {
+      if (removedTask) {
+        setTasks((prev) => {
+          if (prev.some((task) => task._id === taskId)) return prev;
+          const next = [...prev];
+          const insertAt = Math.min(Math.max(removedIndex, 0), next.length);
+          next.splice(insertAt, 0, removedTask);
+          return next;
+        });
+      }
+      throw err;
+    }
+  };
 
-    return res.data;
-  } catch (err) {
-    setTasks(previousTasks);
-    throw err;
-  }
-};
-
-const deleteTask = async (taskId) => {
-  const previousTasks = tasks;
-
-  setTasks(prev =>
-    prev.filter(task => task._id !== taskId)
-  );
-
-  try {
-    await taskService.deleteTask(roomId, taskId);
-  } catch (err) {
-    setTasks(previousTasks);
-    throw err;
-  }
-};
-
- return {
-  tasks,
-  setTasks,
-  fetchTasks,
-  createTask,
-  updateTask,
-  deleteTask
-};
+  return {
+    tasks,
+    setTasks,
+    fetchTasks,
+    createTask,
+    updateTask,
+    deleteTask
+  };
 }
 
-   
-
-export default useTasks; 
-
-
-
-
+export default useTasks;
