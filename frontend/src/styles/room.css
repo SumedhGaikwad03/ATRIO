@@ -227,6 +227,27 @@
 }
 .task-card:hover { box-shadow: 0 3px 10px rgba(251,191,36,0.2); transform: translateY(-1px); }
 
+.task-delete-btn {
+  margin-left: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #d4c5b0;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.task-delete-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
 .task-input {
   width: 100%; padding: 10px 13px; border-radius: 11px;
   border: 1.5px solid #fde68a;

@@ -80,7 +80,9 @@ function BetaModal({ show, onClose, onConfirm }) {
                     Early Access
                   </p>
                 </div>
-                <span
+                <button
+                  type="button"
+                  aria-label="Close beta notice"
                   onClick={onClose}
                   style={{
                     fontSize: "9px",
@@ -88,6 +90,7 @@ function BetaModal({ show, onClose, onConfirm }) {
                     letterSpacing: "0.1em",
                     padding: "3px 8px",
                     borderRadius: "99px",
+                    border: "none",
                     background: "#f97316",
                     color: "white",
                     cursor: "pointer",
@@ -95,7 +98,7 @@ function BetaModal({ show, onClose, onConfirm }) {
                   }}
                 >
                   BETA
-                </span>
+                </button>
               </div>
 
               <p
@@ -186,6 +189,7 @@ function BetaModal({ show, onClose, onConfirm }) {
 
               {/* CTA */}
               <button
+                type="button"
                 onClick={onConfirm}
                 style={{
                   width: "100%",

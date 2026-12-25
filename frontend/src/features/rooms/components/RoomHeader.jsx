@@ -24,16 +24,19 @@ function RoomHeader({
           <div className="logo-name">
             Atri<em>o</em>
           </div>
-          <span
+          <button
+            type="button"
             className="beta-pill"
+            aria-label="About Atrio Beta"
+            style={{ border: "none" }}
             onClick={() => setShowBetaNotice(true)}
           >
             BETA
-          </span>
+          </button>
 
           <div className="vdivider" />
 
-          <button className="back-btn" onClick={() => navigate("/rooms")}>
+          <button type="button" className="back-btn" onClick={() => navigate("/rooms")}>
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
               <path
                 d="M10 3L5 8l5 5"
@@ -83,6 +86,7 @@ function RoomHeader({
           </div>
 
           <button
+            type="button"
             className={`hbtn hbtn-tasks ${showTasks ? "active" : ""}`}
             onClick={() => setShowTasks((p) => !p)}
           >
@@ -90,6 +94,7 @@ function RoomHeader({
           </button>
 
           <button
+            type="button"
             className="hbtn hbtn-invite"
             onClick={() => setShowInvite(true)}
           >
@@ -97,6 +102,7 @@ function RoomHeader({
           </button>
 
           <button
+            type="button"
             className="hbtn hbtn-contact"
             onClick={() => setShowBetaNotice(true)}
           >

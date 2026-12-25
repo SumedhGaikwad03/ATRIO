@@ -111,6 +111,7 @@ function NoteCard({
 
           <div className="flex justify-between mt-3">
             <button
+              type="button"
               className="bg-amber-500 text-white px-3 py-1 rounded hover:bg-amber-600 transition disabled:opacity-40 disabled:cursor-not-allowed"
               disabled={!editTitle.trim() || !editContent.trim()}
               onClick={handleSave}
@@ -120,6 +121,7 @@ function NoteCard({
 
             <div className="flex gap-2">
               <button
+                type="button"
                 className="text-red-500 font-medium px-3 py-1 rounded hover:bg-red-50 transition"
                 onClick={handleDelete}
               >
@@ -127,6 +129,8 @@ function NoteCard({
               </button>
 
               <button
+                type="button"
+                aria-label="Cancel editing note"
                 className="text-gray-400 font-bold text-lg leading-none hover:text-gray-600 transition"
                 onClick={handleCancel}
               >

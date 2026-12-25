@@ -74,6 +74,8 @@ function NotesBoard({
 
       {/* FAB */}
       <motion.button
+        type="button"
+        aria-label="Create new note"
         whileHover={{ scale: 1.1, rotate: 8 }}
         whileTap={{ scale: 0.92 }}
         onClick={() => setShowEditor(true)}
