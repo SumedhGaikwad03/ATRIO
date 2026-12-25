@@ -1,7 +1,7 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import User from "../models/User_Model.js";
+import User from "../models/user.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();

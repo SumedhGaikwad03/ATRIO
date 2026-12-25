@@ -9,6 +9,31 @@ import { getIO } from '../socket.js'; // 🔌 we get socket instance safely from
 
 const router = express.Router();
 
+// room-scoped note listing lives alongside note CRUD here while mounting on /api/rooms/:roomId/notes
+export const roomNotesRouter = express.Router();
+
+roomNotesRouter.get('/:roomId/notes', authMiddleware, async (req, res) => {
+  try {
+    const { roomId } = req.params;
+    const { error } = await assertRoomMember(roomId, req.userId, { lean: true });
+    if (error) {
+      return res.status(error.status).json({ message: error.message });
+    }
+
+    // fetching all notes that belong to this room sorted by newest first
+    const notes = await Note.find({ room: roomId })
+      .populate("user", "username")
+      .sort({ createdAt: -1 });
+
+    res.json(notes); // sending notes to frontend
+  } catch (error) {
+    console.error("Error fetching notes:", error);
+    res.status(500).json({
+      message: "Error fetching notes"
+    });
+  }
+});
+
 // add a note inside a verified room
 router.post('/add', authMiddleware, async (req, res) => {
   try {

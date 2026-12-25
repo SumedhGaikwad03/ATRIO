@@ -1,8 +1,7 @@
 import express from 'express';
 import Room from '../models/room.js';
-import Note from '../models/note.js';
 import authMiddleware from '../middleware/auth.js';
-import User from '../models/User_Model.js';
+import User from '../models/user.js';
 import assertRoomMember from '../utils/verifyRoomMember.js';
 import { getIO } from "../socket.js";
 
@@ -49,29 +48,6 @@ router.get('/myrooms', authMiddleware, async (req, res) => {
     console.error("Error fetching rooms:", error);
     res.status(500).json({
       message: "Internal server error"
-    });
-  }
-});
-
-// we are now fetching all notes that belong to a specific room
-router.get('/:roomId/notes', authMiddleware, async (req, res) => {
-  try {
-    const { roomId } = req.params;
-    const { error } = await assertRoomMember(roomId, req.userId, { lean: true });
-    if (error) {
-      return res.status(error.status).json({ message: error.message });
-    }
-
-    // fetching all notes that belong to this room sorted by newest first
-    const notes = await Note.find({ room: roomId })
-      .populate("user", "username")
-      .sort({ createdAt: -1 });
-
-    res.json(notes); // sending notes to frontend
-  } catch (error) {
-    console.error("Error fetching notes:", error);
-    res.status(500).json({
-      message: "Error fetching notes"
     });
   }
 });
