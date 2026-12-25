@@ -1,3 +1,4 @@
 node_modules/
+dist/
 # keep backend environment secrets out of git tracking
 .env
