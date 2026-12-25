@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import ErrorToast from "./ErrorToast";
+import ModalShell from "./ModalShell";
 import PrivateRoute from "./PrivateRoute";
 import { isTokenValid } from "../../utils/auth";
 
@@ -86,5 +87,34 @@ describe("components/common - PrivateRoute and ErrorToast", () => {
     });
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  test("ModalShell closes on Escape key and backdrop click without closing on inner card click", () => {
+    const onClose = jest.fn();
+
+    act(() => {
+      root.render(
+        <ModalShell show={true} onClose={onClose} ariaLabel="Test Modal">
+          <div data-testid="inner">Inside Modal</div>
+        </ModalShell>
+      );
+    });
+
+    const inner = container.querySelector('[data-testid="inner"]');
+    act(() => {
+      inner.click();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    const backdrop = container.querySelector('[role="dialog"]');
+    act(() => {
+      backdrop.click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

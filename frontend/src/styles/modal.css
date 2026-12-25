@@ -1,0 +1,97 @@
+/* shared modal animations, chrome, and form controls extracted from per-render <style> tags */
+@keyframes atrioModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes atrioModalShimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+@keyframes atrioModalSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.atrio-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.atrio-modal-card {
+  position: relative;
+  width: 100%;
+  border-radius: 1.5rem;
+  overflow: hidden;
+  background: rgba(255, 253, 245, 0.98);
+  border: 1px solid rgba(253, 230, 138, 0.6);
+  box-shadow: 0 24px 64px rgba(194, 65, 12, 0.15);
+  animation: atrioModalIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.atrio-modal-stripe-warm {
+  height: 3px;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #fbbf24, #f97316, #ea580c, #f97316, #fbbf24);
+  background-size: 200% auto;
+  animation: atrioModalShimmer 3s linear infinite;
+}
+
+.atrio-modal-stripe-danger {
+  height: 3px;
+  flex-shrink: 0;
+  background: linear-gradient(90deg, #fca5a5, #ef4444, #dc2626, #ef4444, #fca5a5);
+}
+
+.atrio-modal-input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1.5px solid #fde68a;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 14px;
+  color: #1c1917;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.atrio-modal-input:focus {
+  border-color: #f97316;
+  box-shadow: 0 0 0 4px rgba(251, 146, 60, 0.15);
+}
+
+.atrio-modal-input::placeholder {
+  color: #a8a29e;
+}
+
+.atrio-modal-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: atrioModalSpin 0.7s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}

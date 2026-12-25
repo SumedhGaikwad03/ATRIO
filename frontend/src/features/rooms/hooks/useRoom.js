@@ -33,7 +33,26 @@ export function useRoom(roomId) {
 
   const addMember = async (userEmail) => {
     const res = await roomService.addMember(roomId, { userEmail });
-    await fetchRoom();
+    const addedMember = res?.data?.member;
+
+    // apply the newly added member directly so inviting someone does not trigger a full room refetch or loading flash
+    if (addedMember?._id) {
+      setRoom((prev) => {
+        if (!prev) return prev;
+        const alreadyInRoom = (prev.members || []).some(
+          (member) => String(member._id) === String(addedMember._id)
+        );
+        if (alreadyInRoom) return prev;
+
+        return {
+          ...prev,
+          members: [...(prev.members || []), addedMember],
+        };
+      });
+    } else {
+      await fetchRoom();
+    }
+
     return res.data;
   };
 

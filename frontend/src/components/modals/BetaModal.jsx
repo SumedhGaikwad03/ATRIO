@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import "../../styles/modal.css";
 
 function BetaModal({ show, onClose, onConfirm }) {
   return (
@@ -35,16 +36,8 @@ function BetaModal({ show, onClose, onConfirm }) {
               boxShadow: "0 24px 64px rgba(194,65,12,0.15)",
             }}
           >
-            {/* Shimmer stripe */}
-            <div
-              style={{
-                height: "3px",
-                background:
-                  "linear-gradient(90deg,#fbbf24,#f97316,#ea580c,#f97316,#fbbf24)",
-                backgroundSize: "200% auto",
-                animation: "shimmer 3s linear infinite",
-              }}
-            />
+            {/* Shimmer stripe (from shared modal.css) */}
+            <div className="atrio-modal-stripe-warm" />
 
             <div style={{ padding: "32px" }}>
               {/* Title row */}
