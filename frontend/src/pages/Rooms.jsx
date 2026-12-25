@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import useRooms from "../features/rooms/hooks/useRooms";
 import CreateRoomModal from "../components/modals/CreateRoomModal";
 import LeaveRoomModal from "../components/modals/LeaveRoomModal";
+import ErrorToast from "../components/common/ErrorToast";
 import { clearAuthStorage } from "../utils/auth";
 import { disconnectSocket } from "../sockets";
 
@@ -10,6 +11,9 @@ function Rooms() {
   const {
     rooms,
     loading,
+    error,
+    clearError,
+    fetchRooms,
     createRoom,
     leaveRoom,
   } = useRooms();
@@ -52,8 +56,10 @@ function Rooms() {
     try {
       await createRoom(name);
       setShowCreateModal(false);
+      return true;
     } catch (err) {
-      // Handled in useRooms hook
+      // useRooms sets error state so ErrorToast shows what failed
+      return false;
     }
   };
 
@@ -62,7 +68,7 @@ function Rooms() {
       await leaveRoom(roomId);
       setShowLeaveModal(false);
     } catch (err) {
-      // Handled in useRooms hook
+      setShowLeaveModal(false);
     }
   };
 
@@ -419,7 +425,16 @@ function Rooms() {
           </header>
 
           {/* ── ROOMS ── */}
-          {rooms.length === 0 ? (
+          {error && rooms.length === 0 ? (
+            <div className="empty-state" role="alert">
+              <div className="empty-icon">⚠</div>
+              <h2 className="empty-title">Could not load workspace</h2>
+              <p className="empty-sub">{error}</p>
+              <button type="button" className="btn-primary" onClick={fetchRooms}>
+                Try Again
+              </button>
+            </div>
+          ) : rooms.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">🏛</div>
               <h2 className="empty-title">No rooms yet</h2>
@@ -484,6 +499,7 @@ function Rooms() {
         onClose={() => setShowLeaveModal(false)}
         onLeave={() => handleLeaveRoom(roomToLeave)}
       />
+      <ErrorToast message={error} onDismiss={clearError} />
     </>
   );
 }

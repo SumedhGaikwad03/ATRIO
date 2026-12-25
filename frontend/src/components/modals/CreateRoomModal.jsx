@@ -10,9 +10,14 @@ function CreateRoomModal({ show, onClose, onCreate }) {
     e.preventDefault();
     if (!roomName.trim() || loading) return;
     setLoading(true);
-    await onCreate(roomName);
-    setRoomName("");
-    setLoading(false);
+    try {
+      const created = await onCreate(roomName.trim());
+      if (created !== false) {
+        setRoomName("");
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -63,42 +68,45 @@ function CreateRoomModal({ show, onClose, onCreate }) {
                 </h2>
                 <p className="text-xs text-amber-500 mt-0.5">Give your workspace a name</p>
               </div>
-              <button onClick={onClose}
+              <button type="button" onClick={onClose}
+                aria-label="Close modal"
                 className="w-7 h-7 rounded-full bg-amber-100 text-amber-600 hover:bg-red-100 hover:text-red-500 transition flex items-center justify-center font-bold text-lg">
                 ×
               </button>
             </div>
 
-            <div className="mb-2">
-              <label className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2 block">
-                Room name
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Design Sprint, Q4 Planning…"
-                value={roomName}
-                onChange={(e) => setRoomName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSubmit(e)}
-                className="room-input"
-                autoFocus
-              />
-            </div>
+            <form onSubmit={handleSubmit}>
+              <div className="mb-2">
+                <label htmlFor="create-room-name" className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2 block">
+                  Room name
+                </label>
+                <input
+                  id="create-room-name"
+                  type="text"
+                  placeholder="e.g. Design Sprint, Q4 Planning…"
+                  value={roomName}
+                  onChange={(e) => setRoomName(e.target.value)}
+                  className="room-input"
+                  autoFocus
+                />
+              </div>
 
-            {/* Actions */}
-            <div className="flex gap-2 mt-5">
-              <button type="button" onClick={onClose}
-                className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-500 transition hover:bg-gray-200"
-                style={{ background: "#f3f4f6" }}>
-                Cancel
-              </button>
-              <button
-                onClick={handleSubmit}
-                disabled={loading || !roomName.trim()}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-                style={{ background: "linear-gradient(135deg,#f97316,#ea580c)", boxShadow: roomName.trim() ? "0 4px 14px rgba(234,88,12,0.3)" : "none" }}>
-                {loading ? <><span className="spinner-sm" />Creating…</> : "Create Room →"}
-              </button>
-            </div>
+              {/* Actions */}
+              <div className="flex gap-2 mt-5">
+                <button type="button" onClick={onClose}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-500 transition hover:bg-gray-200"
+                  style={{ background: "#f3f4f6" }}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading || !roomName.trim()}
+                  className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                  style={{ background: "linear-gradient(135deg,#f97316,#ea580c)", boxShadow: roomName.trim() ? "0 4px 14px rgba(234,88,12,0.3)" : "none" }}>
+                  {loading ? <><span className="spinner-sm" />Creating…</> : "Create Room →"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </div>

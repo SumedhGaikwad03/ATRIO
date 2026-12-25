@@ -1,19 +1,23 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import * as noteService from "../services/noteService";
 import { getCurrentUserId } from "../../../utils/auth";
 
 export function useNotes(roomId) {
   const [notes, setNotes] = useState([]);
+  const [error, setError] = useState(null);
   const currentUserId = getCurrentUserId();
 
-  const fetchNotes = async () => {
+  const clearError = useCallback(() => setError(null), []);
+
+  const fetchNotes = useCallback(async () => {
     try {
       const res = await noteService.getNotes(roomId);
       setNotes(res.data);
     } catch (err) {
       console.error("Failed to fetch notes:", err);
+      setError(err?.response?.data?.message || "Could not load notes.");
     }
-  };
+  }, [roomId]);
 
   const createNote = async (title, content) => {
     const trimmedTitle = typeof title === "string" ? title.trim() : "";
@@ -53,8 +57,9 @@ export function useNotes(roomId) {
     } catch (err) {
       console.error("Error creating note:", err);
 
-      // rollback if failed
+      // rollback if failed and let the user know the note could not be saved
       setNotes((prev) => prev.filter((n) => n._id !== tempId));
+      setError(err?.response?.data?.message || "Could not save note.");
     }
   };
 
@@ -75,6 +80,7 @@ export function useNotes(roomId) {
       await noteService.deleteNote(id);
     } catch (err) {
       console.error("Error deleting note:", err);
+      setError(err?.response?.data?.message || "Could not delete note.");
       if (removedNote) {
         setNotes((prev) => {
           if (prev.some((n) => n._id === id)) return prev;
@@ -122,6 +128,7 @@ export function useNotes(roomId) {
       }
     } catch (err) {
       console.error("Error updating note:", err);
+      setError(err?.response?.data?.message || "Could not update note.");
       if (previousNote) {
         setNotes((prev) =>
           prev.map((n) => (n._id === id ? previousNote : n))
@@ -135,6 +142,8 @@ export function useNotes(roomId) {
   return {
     notes,
     setNotes,
+    error,
+    clearError,
     fetchNotes,
     createNote,
     updateNote,

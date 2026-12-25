@@ -1,19 +1,23 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import * as taskService from "../services/taskService";
 import { getCurrentUserId } from "../../../utils/auth";
 
 export function useTasks(roomId) {
   const [tasks, setTasks] = useState([]);
+  const [error, setError] = useState(null);
 
-  const fetchTasks = async () => {
+  const clearError = useCallback(() => setError(null), []);
+
+  const fetchTasks = useCallback(async () => {
     try {
       const res = await taskService.getTasks(roomId);
       setTasks(res.data);
       return res.data;
     } catch (err) {
       console.error("Failed to fetch tasks:", err);
+      setError(err?.response?.data?.message || "Could not load tasks.");
     }
-  };
+  }, [roomId]);
 
   const createTask = async (text) => {
     const trimmedText = typeof text === "string" ? text.trim() : "";
@@ -49,6 +53,7 @@ export function useTasks(roomId) {
       return res.data;
     } catch (err) {
       setTasks((prev) => prev.filter((task) => task._id !== tempId));
+      setError(err?.response?.data?.message || "Could not add task.");
 
       throw err;
     }
@@ -84,6 +89,7 @@ export function useTasks(roomId) {
           prev.map((task) => (task._id === taskId ? previousTask : task))
         );
       }
+      setError(err?.response?.data?.message || "Could not update task.");
       throw err;
     }
   };
@@ -113,6 +119,7 @@ export function useTasks(roomId) {
           return next;
         });
       }
+      setError(err?.response?.data?.message || "Could not delete task.");
       throw err;
     }
   };
@@ -120,6 +127,8 @@ export function useTasks(roomId) {
   return {
     tasks,
     setTasks,
+    error,
+    clearError,
     fetchTasks,
     createTask,
     updateTask,
