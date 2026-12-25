@@ -1,0 +1,65 @@
+import type { EntityId, NoteDTO, TaskDTO } from "./domain.js";
+
+export const SOCKET_AUTH_ERRORS = [
+  "Authentication error",
+  "Invalid token payload",
+  "Token invalidated due to password change",
+] as const;
+
+export type SocketAuthErrorMessage = (typeof SOCKET_AUTH_ERRORS)[number];
+
+export interface SocketErrorPayload {
+  message: string;
+}
+
+export interface MemberAddedPayload {
+  userId: EntityId;
+  username: string;
+}
+
+export interface MemberLeftPayload {
+  roomId: EntityId;
+  userId: EntityId;
+}
+
+export interface NoteEditingPayload {
+  roomId: EntityId;
+  noteId: EntityId;
+}
+
+export interface NoteEditingUpdatePayload {
+  noteId: EntityId;
+  userId: EntityId;
+  isEditing: boolean;
+}
+
+export type EditingUsersMap = Record<EntityId, EntityId>;
+
+export interface ClientToServerEvents {
+  join_room: (roomId: EntityId) => void;
+  leave_room: (roomId?: EntityId) => void;
+  note_editing_start: (payload: NoteEditingPayload) => void;
+  note_editing_stop: (payload: NoteEditingPayload) => void;
+}
+
+export interface ServerToClientEvents {
+  socket_error: (payload: SocketErrorPayload) => void;
+  online_users_update: (users: EntityId[]) => void;
+  member_added: (payload: MemberAddedPayload) => void;
+  memberLeft: (payload: MemberLeftPayload) => void;
+  note_created: (note: NoteDTO) => void;
+  note_updated: (note: NoteDTO) => void;
+  note_deleted: (noteId: EntityId) => void;
+  note_editing_update: (payload: NoteEditingUpdatePayload) => void;
+  task_created: (task: TaskDTO) => void;
+  task_updated: (task: TaskDTO) => void;
+  task_deleted: (taskId: EntityId) => void;
+}
+
+export interface InterServerEvents {}
+
+export interface SocketSessionData {
+  userId: EntityId;
+  roomId: EntityId | null;
+  editingNotes: Set<EntityId>;
+}
