@@ -5,7 +5,7 @@ describe("utils/auth", () => {
     localStorage.clear();
   });
 
-  const createMockToken = (payload) => {
+  const createMockToken = (payload: Record<string, unknown>): string => {
     const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
     const body = btoa(JSON.stringify(payload));
     const signature = "signature";
@@ -18,7 +18,7 @@ describe("utils/auth", () => {
     });
 
     test("returns true for a valid JWT token with a future expiration time", () => {
-      const futureExp = Math.floor(Date.now() / 1000) + 3600; // 1 hour in the future
+      const futureExp = Math.floor(Date.now() / 1000) + 3600;
       const token = createMockToken({ exp: futureExp, userId: "user-123" });
 
       localStorage.setItem("token", token);
@@ -27,7 +27,7 @@ describe("utils/auth", () => {
     });
 
     test("returns false for an expired JWT token", () => {
-      const pastExp = Math.floor(Date.now() / 1000) - 3600; // 1 hour in the past
+      const pastExp = Math.floor(Date.now() / 1000) - 3600;
       const token = createMockToken({ exp: pastExp, userId: "user-123" });
 
       localStorage.setItem("token", token);
@@ -64,7 +64,10 @@ describe("utils/auth", () => {
     });
 
     test("falls back to decoding userId from stored JWT token", () => {
-      const token = createMockToken({ exp: Math.floor(Date.now() / 1000) + 3600, userId: "jwt-user-42" });
+      const token = createMockToken({
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        userId: "jwt-user-42",
+      });
       localStorage.setItem("token", token);
 
       expect(getCurrentUserId()).toBe("jwt-user-42");

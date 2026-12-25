@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type AxiosError } from "axios";
 import { clearAuthStorage } from "./auth";
 import { getToken } from "./storage";
 import { disconnectSocket } from "../sockets";
@@ -19,9 +19,8 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  (error: AxiosError) => {
     if (error.response?.status === 401) {
-      // clear the full session and drop the socket when the server rejects our token
       clearAuthStorage();
       disconnectSocket();
       if (window.location.pathname !== "/login") {

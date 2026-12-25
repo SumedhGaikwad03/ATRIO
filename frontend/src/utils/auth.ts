@@ -1,13 +1,13 @@
-// utils/auth.js
 import { jwtDecode } from "jwt-decode";
+import type { JwtTokenPayload } from "../types/contracts";
 import { clearAuthSession, getToken, getUserId } from "./storage";
 
-export const isTokenValid = () => {
+export const isTokenValid = (): boolean => {
   const token = getToken();
   if (!token) return false;
 
   try {
-    const decoded = jwtDecode(token);
+    const decoded = jwtDecode<JwtTokenPayload>(token);
     const currentTime = Date.now() / 1000;
 
     return typeof decoded.exp === "number" && decoded.exp > currentTime;
@@ -16,9 +16,8 @@ export const isTokenValid = () => {
   }
 };
 
-// grab userId from storage first, and fall back to decoding the JWT
-// so existing logged-in sessions still work without forcing a re-login
-export const getCurrentUserId = () => {
+// Grab userId from storage first and fall back to decoding the JWT for older sessions.
+export const getCurrentUserId = (): string | null => {
   const storedUserId = getUserId();
   if (storedUserId) return storedUserId;
 
@@ -26,14 +25,13 @@ export const getCurrentUserId = () => {
   if (!token) return null;
 
   try {
-    const decoded = jwtDecode(token);
+    const decoded = jwtDecode<JwtTokenPayload>(token);
     return decoded?.userId ? String(decoded.userId) : null;
   } catch {
     return null;
   }
 };
 
-// wipe all auth keys together so no stale user data stays behind after logout or 401
-export const clearAuthStorage = () => {
+export const clearAuthStorage = (): void => {
   clearAuthSession();
 };
