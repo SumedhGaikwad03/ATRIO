@@ -45,6 +45,7 @@ function RoomView() {
   // ── room ──
   const {
     room,
+    setRoom,
     fetchRoom,
     addMember
   } = useRoom(roomId);
@@ -60,7 +61,11 @@ function RoomView() {
   } = useTasks(roomId);
 
   // ── realtime ──
-  useRoomRealtime({ roomId });
+  useRoomRealtime({
+    roomId,
+    setRoom,
+    onAuthError: () => navigate("/login"),
+  });
 
   useNoteRealtime({ setNotes });
 
