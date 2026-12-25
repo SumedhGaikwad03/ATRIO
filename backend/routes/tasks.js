@@ -74,8 +74,12 @@ router.post("/:roomId/tasks", authMiddleware, async (req, res) => {
 */
 router.put("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
   try {
-    const { taskId } = req.params;
+    const { roomId, taskId } = req.params;
     const { text, completed } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({ message: "Invalid room ID" });
+    }
 
     if (!mongoose.Types.ObjectId.isValid(taskId)) {
       return res.status(400).json({ message: "Invalid task ID" });
@@ -84,6 +88,11 @@ router.put("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
     const task = await Task.findById(taskId);
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
+    }
+
+    // make sure the task belongs to the :roomId in the URL rather than mutating across rooms
+    if (String(task.room) !== String(roomId)) {
+      return res.status(404).json({ message: "Task not found in this room" });
     }
 
     const { error } = await assertRoomMember(task.room, req.userId, { lean: true });
@@ -125,7 +134,11 @@ router.put("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
 */
 router.delete("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
   try {
-    const { taskId } = req.params;
+    const { roomId, taskId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({ message: "Invalid room ID" });
+    }
 
     if (!mongoose.Types.ObjectId.isValid(taskId)) {
       return res.status(400).json({ message: "Invalid task ID" });
@@ -134,6 +147,11 @@ router.delete("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
     const task = await Task.findById(taskId);
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
+    }
+
+    // make sure the URL :roomId matches the task's owning room
+    if (String(task.room) !== String(roomId)) {
+      return res.status(404).json({ message: "Task not found in this room" });
     }
 
     const { error } = await assertRoomMember(task.room, req.userId, { lean: true });
