@@ -7,8 +7,6 @@ import { getIO } from "../socket.js";
 
 const router = express.Router();
 
-console.log("TASK ROUTER LOADED");
-
 /*
   GET all tasks for a room
 */
@@ -63,8 +61,6 @@ router.post("/:roomId/tasks", authMiddleware, async (req, res) => {
     }
 
     const io = getIO();
-    console.log(" TASK POST ROUTE HIT");
-    console.log(" IO instance exists:", !!io);
 
     const room = await Room.findOne({
       _id: roomId,
@@ -82,9 +78,7 @@ router.post("/:roomId/tasks", authMiddleware, async (req, res) => {
     });
 
     task = await task.populate("createdBy", "username");
-    console.log(" Emitting task_created to:", roomId.toString());
     io.to(roomId.toString()).emit("task_created", task);
-    console.log(" Emit done");
 
     res.status(201).json(task);
 

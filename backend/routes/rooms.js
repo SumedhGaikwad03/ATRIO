@@ -33,11 +33,6 @@ router.post('/create', authMiddleware, async (req, res) => {
 
     await room.save(); // saving room to mongodb
 
-    console.log("Room created");
-    console.log("req.userId:", req.userId);
-    console.log("Type of req.userId:", typeof req.userId);
-  
-
     res.status(201).json(room); // sending created room back to frontend
 
   } catch (error) {
@@ -61,8 +56,6 @@ router.get('/myrooms', authMiddleware, async (req, res) => {
     const rooms = await Room.find({
       members: req.userId // we are finding rooms where members array contains user id that we are getting from token and then we are sending those rooms to frontend
     });
-
-    console.log("Rooms fetched");
 
     res.status(200).json(rooms); // sending all rooms to frontend
 
@@ -122,11 +115,6 @@ router.get('/:roomId/notes', authMiddleware, async (req, res) => {
     });
 
   }
-
-  // GET SINGLE ROOM DETAILS
-
-
-
 });
 // GET SINGLE ROOM DETAILS
 router.get("/:roomId", authMiddleware, async (req, res) => {

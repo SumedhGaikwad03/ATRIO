@@ -88,7 +88,6 @@ router.put('/update/:id', authMiddleware, async (req, res) => {
 
     const { id } = req.params;
     const { title, content } = req.body;
-   // const roomId = req.body.roomId;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
@@ -213,32 +212,5 @@ router.delete('/delete/:id', authMiddleware, async (req, res) => {
   }
 
 });
-
-// GET user notes fallback route
-
-router.get("/", authMiddleware, async (req, res) => {
-
-  try {
-
-    const notes = await Note.find({
-      user: req.userId
-    });
-
-    res.json(notes); // now user can access only his notes not other users notes because 
-                     // we are using authmiddleware and in that we are getting user id from token and then we are
-                     // using that user id to find notes of that user only
-
-  } catch (error) {
-
-    console.error("Error fetching notes:", error);
-
-    res.status(500).json({
-      message: "Internal server error"
-    });
-
-  }
-
-});
-
 
 export default router;
