@@ -6,13 +6,19 @@ const useNoteRealtime = ({ setNotes }) => {
     const handleNoteCreated = (note) => {
       setNotes((prev) => {
         // Avoid duplicates
-        if (prev.some((n) => n._id === note._id)) {
+        if (prev.some((n) => String(n._id) === String(note._id))) {
           return prev;
         }
 
-        // Replace optimistic note
+        // Replace our matching optimistic note (check content + author too so same-title notes do not collide)
         const optimisticNote = prev.find(
-          (n) => n.isOptimistic && n.title === note.title
+          (n) =>
+            n.isOptimistic &&
+            n.title === note.title &&
+            n.content === note.content &&
+            (!n.user?._id ||
+              !note.user?._id ||
+              String(n.user._id) === String(note.user._id))
         );
 
         if (optimisticNote) {
@@ -27,13 +33,15 @@ const useNoteRealtime = ({ setNotes }) => {
 
     const handleNoteUpdated = (note) => {
       setNotes((prev) =>
-        prev.map((n) => (n._id === note._id ? note : n))
+        prev.map((n) =>
+          String(n._id) === String(note._id) ? { ...note, isOptimistic: false } : n
+        )
       );
     };
 
     const handleNoteDeleted = (noteId) => {
       setNotes((prev) =>
-        prev.filter((n) => n._id !== noteId)
+        prev.filter((n) => String(n._id) !== String(noteId))
       );
     };
 

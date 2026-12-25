@@ -58,7 +58,8 @@ function NoteEditorModal({ show, onClose, onSave }) {
                 New Note
               </h2>
             </div>
-            <button onClick={handleClose}
+            <button type="button" onClick={handleClose}
+              aria-label="Close note editor"
               className="w-7 h-7 rounded-full bg-amber-100 text-amber-600 hover:bg-red-100 hover:text-red-500 transition flex items-center justify-center font-bold text-lg">
               ×
             </button>
@@ -81,12 +82,13 @@ function NoteEditorModal({ show, onClose, onSave }) {
               {title.trim() && content.trim() ? "✓ Ready to save" : "Fill in title and content"}
             </p>
             <div className="flex gap-2">
-              <button onClick={handleClose}
+              <button type="button" onClick={handleClose}
                 className="px-4 py-2 rounded-xl text-sm font-medium text-gray-500 transition hover:bg-gray-200"
                 style={{ background: "#f3f4f6" }}>
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleSave}
                 disabled={!title.trim() || !content.trim()}
                 className="px-5 py-2 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"

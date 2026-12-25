@@ -7,7 +7,25 @@ export function useRoomPresence() {
 
   useEffect(() => {
     const handleOnlineUsersUpdate = (users) => {
-      setOnlineUsers(users);
+      const nextUsers = Array.isArray(users) ? users : [];
+      setOnlineUsers(nextUsers);
+
+      // clear out any edit locks left by users who are no longer online in this room
+      const onlineSet = new Set(nextUsers.map(String));
+      setEditingUsers((prev) => {
+        let changed = false;
+        const cleaned = {};
+
+        for (const [noteId, editorId] of Object.entries(prev)) {
+          if (onlineSet.has(String(editorId))) {
+            cleaned[noteId] = editorId;
+          } else {
+            changed = true;
+          }
+        }
+
+        return changed ? cleaned : prev;
+      });
     };
 
     const handleNoteEditingUpdate = ({
@@ -15,10 +33,12 @@ export function useRoomPresence() {
       userId,
       isEditing
     }) => {
+      if (!noteId) return;
+
       setEditingUsers((prev) => {
         const updated = { ...prev };
 
-        if (isEditing) {
+        if (isEditing && userId) {
           updated[noteId] = userId;
         } else {
           delete updated[noteId];

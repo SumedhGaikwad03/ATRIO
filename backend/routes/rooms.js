@@ -4,7 +4,6 @@ import Note from '../models/note.js';
 import authMiddleware from '../middleware/auth.js';
 import mongoose from 'mongoose';
 import User from '../models/User_Model.js';
-//import Activity from '../models/activity.js';
 import { getIO } from "../socket.js";
 
 
@@ -221,22 +220,12 @@ router.put("/:roomId/add-member", authMiddleware, async (req, res) => {
       { new: true }
     );
 
-    /*const activity = await Activity.create({
-      room: roomId,
-      user: req.userId,
-      type: "member_added",
-      targetId: user._id,
-      meta: { username: user.username }
-    });*/
-
     const roomKey = roomId.toString();
 
     io.to(roomKey).emit("member_added", {
       userId: user._id,
       username: user.username
     });
-
-    //io.to(roomKey).emit("activity_update", activity);
 
     res.json({ message: "Member added successfully" });
 
@@ -292,45 +281,6 @@ router.delete("/:roomId/leave", authMiddleware, async (req, res) => {
   }
 });
  
-
-
-// route for activity logs 
-/*router.get("/:roomId/activity", authMiddleware, async (req, res) => {
-  try {
-    const { roomId } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(roomId)) {
-      return res.status(400).json({
-        message: "Invalid room ID"
-      });
-    }
-
-    const room = await Room.findOne({
-      _id: roomId,
-      members: req.userId
-    });
-
-    if (!room) {
-      return res.status(403).json({ message: "Access denied" });
-    }
-
-    const activity = await Activity.find({ room: roomId })
-      .populate("user", "username")
-      .sort({ createdAt: -1 })
-      .limit(50);
-
-    res.json(activity);
-
-  } catch (error) {
-    console.error("Error fetching activity:", error);
-    res.status(500).json({ message: "Internal server error" });
-  }
-});*/
-
-
-
-
-
 
 
 export default router;

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import useNoteEditingRealtime from "../../realtime/hooks/useNoteEditingRealtime";
 import { getNoteRotation } from "../utils/layout";
@@ -17,7 +17,25 @@ function NoteCard({
 
   const { startEditing, stopEditing } = useNoteEditingRealtime(roomId);
 
+  // keep latest edit state in refs so navigating away mid-edit clears the peer lock on unmount
+  const isEditingRef = useRef(isEditing);
+  const noteIdRef = useRef(note._id);
+  const stopEditingRef = useRef(stopEditing);
+  isEditingRef.current = isEditing;
+  noteIdRef.current = note._id;
+  stopEditingRef.current = stopEditing;
+
+  useEffect(() => {
+    return () => {
+      if (isEditingRef.current) {
+        stopEditingRef.current(noteIdRef.current);
+      }
+    };
+  }, []);
+
   const handleStartEdit = () => {
+    // avoid editing an optimistic card before the server assigns its real MongoDB id
+    if (note.isOptimistic) return;
     setIsEditing(true);
     setEditTitle(note.title);
     setEditContent(note.content);
@@ -25,6 +43,7 @@ function NoteCard({
   };
 
   const handleSave = () => {
+    if (!editTitle.trim() || !editContent.trim()) return;
     setIsEditing(false);
     stopEditing(note._id);
     saveEdit(note._id, editTitle, editContent);
@@ -92,7 +111,9 @@ function NoteCard({
 
           <div className="flex justify-between mt-3">
             <button
-              className="bg-amber-500 text-white px-3 py-1 rounded hover:bg-amber-600 transition"
+              type="button"
+              className="bg-amber-500 text-white px-3 py-1 rounded hover:bg-amber-600 transition disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={!editTitle.trim() || !editContent.trim()}
               onClick={handleSave}
             >
               Save
@@ -100,6 +121,7 @@ function NoteCard({
 
             <div className="flex gap-2">
               <button
+                type="button"
                 className="text-red-500 font-medium px-3 py-1 rounded hover:bg-red-50 transition"
                 onClick={handleDelete}
               >
@@ -107,6 +129,8 @@ function NoteCard({
               </button>
 
               <button
+                type="button"
+                aria-label="Cancel editing note"
                 className="text-gray-400 font-bold text-lg leading-none hover:text-gray-600 transition"
                 onClick={handleCancel}
               >

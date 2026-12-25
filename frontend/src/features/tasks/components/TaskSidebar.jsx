@@ -26,7 +26,7 @@ function TaskSidebar({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => {}} // parent controls closing via setShowTasks
+            onClick={() => setShowTasks(false)} // clicking outside the drawer closes it
             style={{
               position: "fixed",
               inset: 0,
@@ -64,6 +64,8 @@ function TaskSidebar({
                   </span>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Close tasks sidebar"
                   className="sidebar-close"
                   onClick={() => setShowTasks(false)}
                 >
@@ -148,6 +150,9 @@ function TaskSidebar({
                     )}
                   </div>
                   <button
+                    type="button"
+                    aria-label={`Delete task: ${task.text}`}
+                    className="task-delete-btn"
                     onClick={async () => {
                       if (task.isOptimistic) return;
                       try {
@@ -155,30 +160,6 @@ function TaskSidebar({
                       } catch {
                         // useTasks handles rollback
                       }
-                    }}
-                    style={{
-                      marginLeft: "8px",
-                      width: "22px",
-                      height: "22px",
-                      borderRadius: "50%",
-                      border: "none",
-                      background: "transparent",
-                      color: "#d4c5b0",
-                      fontSize: "16px",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                      transition: "background 0.15s, color 0.15s",
-                    }}
-                    onMouseEnter={(e) => {
-                      e.target.style.background = "#fee2e2";
-                      e.target.style.color = "#dc2626";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.background = "transparent";
-                      e.target.style.color = "#d4c5b0";
                     }}
                   >
                     ×
@@ -246,6 +227,7 @@ function TaskSidebar({
             >
               <input
                 placeholder="Add a task and press Enter…"
+                aria-label="Add a task"
                 className="task-input"
                 onKeyDown={async (e) => {
                   if (e.key === "Enter" && e.target.value.trim()) {

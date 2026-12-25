@@ -5,11 +5,19 @@ const useTaskRealtime = ({ setTasks }) => {
   useEffect(() => {
     const handleTaskCreated = (task) => {
       setTasks((prev) => {
+        // skip if this task is already in state (e.g. HTTP response won the race)
+        if (prev.some((t) => String(t._id) === String(task._id))) {
+          return prev;
+        }
+
+        // swap our own optimistic task once the broadcast comes back from the server
         const optimisticTask = prev.find(
           (t) =>
             t.isOptimistic &&
             t.text === task.text &&
-            t.createdBy?._id === task.createdBy?._id
+            (!t.createdBy?._id ||
+              !task.createdBy?._id ||
+              String(t.createdBy._id) === String(task.createdBy._id))
         );
 
         if (optimisticTask) {
@@ -18,17 +26,16 @@ const useTaskRealtime = ({ setTasks }) => {
           );
         }
 
-        if (!prev.some((t) => t._id === task._id)) {
-          return [task, ...prev.filter((t) => !t.isOptimistic)];
-        }
-
-        return prev;
+        // append remote tasks to match chronological order without deleting other in-flight optimistic tasks
+        return [...prev, task];
       });
     };
 
     const handleTaskUpdated = (task) => {
       setTasks((prev) =>
-        prev.map((t) => (t._id === task._id ? task : t))
+        prev.map((t) =>
+          String(t._id) === String(task._id) ? { ...task, isOptimistic: false } : t
+        )
       );
     };
 

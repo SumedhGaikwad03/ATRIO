@@ -11,10 +11,6 @@ const RoomSchema = new mongoose.Schema({
         ref : "User",
         required:true
     },
-    createdat:{
-        type:Date,
-        default:Date.now
-    }, 
     members :[{
         type : mongoose.Schema.Types.ObjectId,
         ref : "User",
@@ -24,10 +20,16 @@ const RoomSchema = new mongoose.Schema({
 },
 
 {
+    // automatically adds createdAt and updatedAt without needing a duplicate custom field
     timestamps:true,
 
 }
 );
+
+// index members and creator so /rooms/myrooms and room lookups stay fast as rooms grow
+RoomSchema.index({ members: 1 });
+RoomSchema.index({ createdBy: 1 });
+
 // cascade delete so orphan notes and tasks do not pile up when the last member leaves a room
 RoomSchema.pre("findOneAndDelete", async function () {
   const room = await this.model.findOne(this.getFilter());

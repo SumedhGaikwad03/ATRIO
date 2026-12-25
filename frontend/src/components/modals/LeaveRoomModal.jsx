@@ -1,5 +1,19 @@
+import { useState } from "react";
+
 function LeaveRoomModal({ show, onClose, onLeave }) {
+  const [leaving, setLeaving] = useState(false);
+
   if (!show) return null;
+
+  const handleLeave = async () => {
+    if (leaving) return;
+    setLeaving(true);
+    try {
+      await onLeave();
+    } finally {
+      setLeaving(false);
+    }
+  };
 
   return (
     <>
@@ -55,15 +69,15 @@ function LeaveRoomModal({ show, onClose, onLeave }) {
 
             {/* Actions */}
             <div className="flex gap-2">
-              <button onClick={onClose}
+              <button type="button" onClick={onClose}
                 className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-500 transition hover:bg-gray-200"
                 style={{ background: "#f3f4f6" }}>
                 Stay
               </button>
-              <button onClick={onLeave}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5"
+              <button type="button" onClick={handleLeave} disabled={leaving}
+                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:opacity-50"
                 style={{ background: "linear-gradient(135deg,#ef4444,#dc2626)", boxShadow: "0 4px 14px rgba(220,38,38,0.3)" }}>
-                Leave Room →
+                {leaving ? "Leaving…" : "Leave Room →"}
               </button>
             </div>
           </div>

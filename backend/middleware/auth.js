@@ -8,8 +8,9 @@ const authMiddleware = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
 
-    if (!authHeader) {
-      return res.status(401).json({ message: "Authorization header missing" });
+    // reject missing headers or non-Bearer schemes cleanly instead of splitting invalid strings
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ message: "Authorization header missing or invalid" });
     }
 
     const token = authHeader.split(" ")[1];
@@ -19,6 +20,10 @@ const authMiddleware = async (req, res, next) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    if (!decoded?.userId) {
+      return res.status(401).json({ message: "Invalid token payload" });
+    }
 
     req.userId = decoded.userId;
 
