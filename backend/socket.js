@@ -74,6 +74,8 @@ export const initSocket = (server) => {
 
  ioInstance.on("connection", (socket) => {
   console.log("Socket connected:", socket.id);
+  // keep track of which notes this socket is editing so we can unlock them if the user drops offline
+  socket.editingNotes = new Set();
 
   // JOIN ROOM
   socket.on("join_room", async (roomId) => {
@@ -129,6 +131,8 @@ export const initSocket = (server) => {
     // only let sockets broadcast edit status into the room they actually joined and passed auth for
     if (socket.roomId !== roomKey || !socket.rooms.has(roomKey)) return;
 
+    socket.editingNotes.add(String(payload.noteId));
+
     socket.to(roomKey).emit("note_editing_update", {
       noteId: payload.noteId,
       userId: socket.userId,
@@ -144,6 +148,8 @@ export const initSocket = (server) => {
 
     // same room check on stop so users cannot spoof editing state for other rooms
     if (socket.roomId !== roomKey || !socket.rooms.has(roomKey)) return;
+
+    socket.editingNotes.delete(String(payload.noteId));
 
     socket.to(roomKey).emit("note_editing_update", {
       noteId: payload.noteId,
@@ -171,6 +177,18 @@ export const initSocket = (server) => {
 function handleDisconnect(socket) {
   const roomKey = socket.roomId;
   if (!roomKey) return;
+
+  // clear any note editing locks left open by this socket so teammates do not see stuck "Editing..." badges
+  if (socket.editingNotes?.size) {
+    for (const noteId of socket.editingNotes) {
+      socket.to(roomKey).emit("note_editing_update", {
+        noteId,
+        userId: socket.userId,
+        isEditing: false
+      });
+    }
+    socket.editingNotes.clear();
+  }
 
   // leave the Socket.io channel and clear socket.roomId so a later disconnect does not double-decrement presence
   socket.leave(roomKey);
