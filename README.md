@@ -99,7 +99,11 @@ node scripts/sync-contracts.mjs --check
 ```
 
 ### Backend
-Configure the required environment variables in `backend/.env` (database URI, JWT secret, and optional server port or `USER_LIMIT`), then run:
+Configure the required environment variables in `backend/.env`:
+- Required: `MONGO_URI`, `JWT_SECRET`
+- Optional: `PORT` (defaults to `5000`), `CLIENT_ORIGIN`, `USER_LIMIT_ENABLED`, `USER_LIMIT`
+
+Then run:
 
 ```bash
 cd backend
@@ -112,7 +116,7 @@ npm start                        # Start compiled dist/server.js
 ```
 
 ### Frontend
-Configure `VITE_API_URL` in `frontend/.env.development` / deployment settings (or rely on the built-in `/api` and `/socket.io` Vite dev proxy), then run:
+Configure `VITE_API_URL` in `frontend/.env.development` / `frontend/.env.production` (or rely on the built-in `/api` and `/socket.io` Vite dev proxy), then run:
 
 ```bash
 cd frontend
@@ -122,6 +126,11 @@ npm test -- --watchAll=false     # Run frontend Jest suites
 npm run typecheck                # Strict TypeScript check
 npm run build                    # Typecheck + build Vite bundle to dist/
 ```
+
+## Deployment Notes
+
+- **Frontend (Vercel, Root Directory `frontend`):** Uses Framework Preset **Vite** with Output Directory `dist`, SPA route rewrites in `frontend/vercel.json`, and `VITE_API_URL` set in environment variables.
+- **Backend (Render, Root Directory `backend`):** Runs `npm install && npm run build` to compile native ESM output to `dist/` and starts via `npm start` (`node dist/server.js`).
 
 ---
 
