@@ -1,4 +1,4 @@
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import ErrorToast from "./ErrorToast";
 import ModalShell from "./ModalShell";

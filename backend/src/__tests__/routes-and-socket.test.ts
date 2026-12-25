@@ -58,10 +58,10 @@ describe("backend Express routes, DTO mappers, and Socket.io contracts", () => {
     const now = new Date("2026-01-01T00:00:00.000Z");
     expect(
       mapRoomDTO({
-        _id: { toString: () => "r1" } as never,
+        _id: "r1",
         name: "Alpha",
-        createdBy: { toString: () => "u1" } as never,
-        members: [{ toString: () => "u1" } as never],
+        createdBy: "u1",
+        members: ["u1"],
         createdAt: now,
         updatedAt: now,
       })

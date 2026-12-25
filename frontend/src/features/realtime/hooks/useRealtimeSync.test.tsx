@@ -1,4 +1,4 @@
-import React, { act, type Dispatch, type SetStateAction } from "react";
+import { act, type Dispatch, type SetStateAction } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import socket from "../../../sockets";
 import type { ClientNote, ClientTask } from "../../../types/contracts";

@@ -1,5 +1,5 @@
 import { AxiosHeaders, type AxiosResponse } from "axios";
-import React, { act } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { NoteDTO } from "../../../types/contracts";
 import * as noteService from "../services/noteService";
