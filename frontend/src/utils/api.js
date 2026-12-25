@@ -4,7 +4,7 @@ import { getToken } from "./storage";
 import { disconnectSocket } from "../sockets";
 
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL,
+  baseURL: import.meta.env.VITE_API_URL || "/api",
 });
 
 api.interceptors.request.use((config) => {

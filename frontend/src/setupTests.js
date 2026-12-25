@@ -1,2 +1,2 @@
 // Jest test setup
-// Used by react-scripts test
+// Loaded via jest.config.cjs setupFilesAfterEnv
