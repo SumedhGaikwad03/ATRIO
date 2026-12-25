@@ -1,29 +1,39 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import socket, { connectSocket, disconnectSocket } from "../../../sockets";
+import {
+  type EntityId,
+  type MemberAddedPayload,
+  type MemberLeftPayload,
+  type PopulatedRoomDTO,
+  SOCKET_AUTH_ERRORS,
+} from "../../../types/contracts";
 import { clearAuthStorage } from "../../../utils/auth";
 
-const SOCKET_AUTH_ERRORS = new Set([
-  "Authentication error",
-  "Invalid token payload",
-  "Token invalidated due to password change",
-]);
+const SOCKET_AUTH_ERROR_SET = new Set<string>(SOCKET_AUTH_ERRORS);
 
-const useRoomRealtime = ({ roomId, setRoom, onAuthError }) => {
-  // store callback in a ref so inline handlers from pages never re-trigger room join/leave
+export interface UseRoomRealtimeOptions {
+  roomId: EntityId | undefined;
+  setRoom?: Dispatch<SetStateAction<PopulatedRoomDTO | null>>;
+  onAuthError?: () => void;
+}
+
+const useRoomRealtime = ({
+  roomId,
+  setRoom,
+  onAuthError,
+}: UseRoomRealtimeOptions): void => {
   const onAuthErrorRef = useRef(onAuthError);
   onAuthErrorRef.current = onAuthError;
 
   useEffect(() => {
     if (!roomId) return;
 
-    const handleConnect = () => {
-      // emit join on both initial connection and automatic reconnects so we never miss room events
+    const handleConnect = (): void => {
       socket.emit("join_room", roomId);
     };
 
-    const handleConnectError = (err) => {
-      // if the server rejected our token, drop the session instead of looping reconnects forever
-      if (SOCKET_AUTH_ERRORS.has(err?.message)) {
+    const handleConnectError = (err: Error): void => {
+      if (SOCKET_AUTH_ERROR_SET.has(err?.message)) {
         clearAuthStorage();
         disconnectSocket();
         if (onAuthErrorRef.current) {
@@ -34,10 +44,9 @@ const useRoomRealtime = ({ roomId, setRoom, onAuthError }) => {
       }
     };
 
-    const handleMemberAdded = ({ userId, username }) => {
+    const handleMemberAdded = ({ userId, username }: MemberAddedPayload): void => {
       if (!setRoom || !userId) return;
 
-      // add the newly invited member to the header chips right away without waiting for a page reload
       setRoom((prev) => {
         if (!prev) return prev;
         const exists = prev.members?.some(
@@ -52,11 +61,13 @@ const useRoomRealtime = ({ roomId, setRoom, onAuthError }) => {
       });
     };
 
-    const handleMemberLeft = ({ roomId: leftRoomId, userId }) => {
+    const handleMemberLeft = ({
+      roomId: leftRoomId,
+      userId,
+    }: MemberLeftPayload): void => {
       if (!setRoom || !userId) return;
       if (leftRoomId && String(leftRoomId) !== String(roomId)) return;
 
-      // drop the member who left from room.members so the header updates live
       setRoom((prev) => {
         if (!prev) return prev;
 
@@ -74,7 +85,6 @@ const useRoomRealtime = ({ roomId, setRoom, onAuthError }) => {
     socket.on("member_added", handleMemberAdded);
     socket.on("memberLeft", handleMemberLeft);
 
-    // only emit immediately when already connected; otherwise the "connect" listener joins once ready
     if (socket.connected) {
       handleConnect();
     } else {

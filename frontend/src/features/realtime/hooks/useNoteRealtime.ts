@@ -1,16 +1,19 @@
-import { useEffect } from "react";
+import { useEffect, type Dispatch, type SetStateAction } from "react";
 import socket from "../../../sockets";
+import type { ClientNote, EntityId, NoteDTO } from "../../../types/contracts";
 
-const useNoteRealtime = ({ setNotes }) => {
+export interface UseNoteRealtimeOptions {
+  setNotes: Dispatch<SetStateAction<ClientNote[]>>;
+}
+
+const useNoteRealtime = ({ setNotes }: UseNoteRealtimeOptions): void => {
   useEffect(() => {
-    const handleNoteCreated = (note) => {
+    const handleNoteCreated = (note: NoteDTO): void => {
       setNotes((prev) => {
-        // Avoid duplicates
         if (prev.some((n) => String(n._id) === String(note._id))) {
           return prev;
         }
 
-        // Replace our matching optimistic note (check content + author too so same-title notes do not collide)
         const optimisticNote = prev.find(
           (n) =>
             n.isOptimistic &&
@@ -22,16 +25,14 @@ const useNoteRealtime = ({ setNotes }) => {
         );
 
         if (optimisticNote) {
-          return prev.map((n) =>
-            n._id === optimisticNote._id ? note : n
-          );
+          return prev.map((n) => (n._id === optimisticNote._id ? note : n));
         }
 
         return [note, ...prev];
       });
     };
 
-    const handleNoteUpdated = (note) => {
+    const handleNoteUpdated = (note: NoteDTO): void => {
       setNotes((prev) =>
         prev.map((n) =>
           String(n._id) === String(note._id) ? { ...note, isOptimistic: false } : n
@@ -39,10 +40,8 @@ const useNoteRealtime = ({ setNotes }) => {
       );
     };
 
-    const handleNoteDeleted = (noteId) => {
-      setNotes((prev) =>
-        prev.filter((n) => String(n._id) !== String(noteId))
-      );
+    const handleNoteDeleted = (noteId: EntityId): void => {
+      setNotes((prev) => prev.filter((n) => String(n._id) !== String(noteId)));
     };
 
     socket.on("note_created", handleNoteCreated);

@@ -1,5 +1,7 @@
 import socket from "../../../sockets";
-import useNoteEditingRealtime from "./useNoteEditingRealtime";
+import useNoteEditingRealtime, {
+  type NoteEditingSocketEmitter,
+} from "./useNoteEditingRealtime";
 
 jest.mock("../../../sockets", () => ({
   __esModule: true,
@@ -42,7 +44,7 @@ describe("features/realtime/hooks/useNoteEditingRealtime", () => {
   });
 
   test("supports overriding socket in the options object", () => {
-    const customSocket = { emit: jest.fn() };
+    const customSocket: NoteEditingSocketEmitter = { emit: jest.fn() };
     const roomId = "room-custom";
     const noteId = "note-789";
 

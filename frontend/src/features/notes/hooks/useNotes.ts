@@ -1,33 +1,48 @@
-import { useState, useCallback } from "react";
-import * as noteService from "../services/noteService";
+import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
+import type { ClientNote, EntityId } from "../../../types/contracts";
 import { getCurrentUserId } from "../../../utils/auth";
+import { extractApiErrorMessage } from "../../../utils/error";
 import { getUsername } from "../../../utils/storage";
+import * as noteService from "../services/noteService";
 
-export function useNotes(roomId) {
-  const [notes, setNotes] = useState([]);
-  const [error, setError] = useState(null);
+export interface UseNotesResult {
+  notes: ClientNote[];
+  setNotes: Dispatch<SetStateAction<ClientNote[]>>;
+  error: string | null;
+  clearError: () => void;
+  fetchNotes: () => Promise<void>;
+  createNote: (title: string, content: string) => Promise<void>;
+  updateNote: (id: EntityId, title: string, content: string) => Promise<void>;
+  saveEdit: (id: EntityId, title: string, content: string) => Promise<void>;
+  deleteNote: (id: EntityId) => Promise<void>;
+}
+
+export function useNotes(roomId: EntityId | undefined): UseNotesResult {
+  const [notes, setNotes] = useState<ClientNote[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const currentUserId = getCurrentUserId();
 
   const clearError = useCallback(() => setError(null), []);
 
-  const fetchNotes = useCallback(async () => {
+  const fetchNotes = useCallback(async (): Promise<void> => {
+    if (!roomId) return;
     try {
       const res = await noteService.getNotes(roomId);
       setNotes(res.data);
     } catch (err) {
       console.error("Failed to fetch notes:", err);
-      setError(err?.response?.data?.message || "Could not load notes.");
+      setError(extractApiErrorMessage(err, "Could not load notes."));
     }
   }, [roomId]);
 
-  const createNote = async (title, content) => {
+  const createNote = async (title: string, content: string): Promise<void> => {
+    if (!roomId) return;
     const trimmedTitle = typeof title === "string" ? title.trim() : "";
     const trimmedContent = typeof content === "string" ? content.trim() : "";
     if (!trimmedTitle || !trimmedContent) return;
 
-    // use a random suffix alongside timestamp so rapid creates never share the same tempId
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const optimisticNote = {
+    const optimisticNote: ClientNote = {
       _id: tempId,
       title: trimmedTitle,
       content: trimmedContent,
@@ -36,7 +51,7 @@ export function useNotes(roomId) {
         _id: currentUserId,
         username: getUsername(),
       },
-      isOptimistic: true
+      isOptimistic: true,
     };
 
     setNotes((prev) => [optimisticNote, ...prev]);
@@ -45,10 +60,9 @@ export function useNotes(roomId) {
       const res = await noteService.createNote({
         title: trimmedTitle,
         content: trimmedContent,
-        roomId
+        roomId,
       });
 
-      // replace temp note with real one from backend, or drop temp if socket already delivered it
       setNotes((prev) => {
         if (prev.some((n) => String(n._id) === String(res.data._id))) {
           return prev.filter((n) => n._id !== tempId);
@@ -57,22 +71,21 @@ export function useNotes(roomId) {
       });
     } catch (err) {
       console.error("Error creating note:", err);
-
-      // rollback if failed and let the user know the note could not be saved
       setNotes((prev) => prev.filter((n) => n._id !== tempId));
-      setError(err?.response?.data?.message || "Could not save note.");
+      setError(extractApiErrorMessage(err, "Could not save note."));
     }
   };
 
-  const deleteNote = async (id) => {
-    let removedNote = null;
-    let removedIndex = -1;
+  const deleteNote = async (id: EntityId): Promise<void> => {
+    const rollback: { note: ClientNote | null; index: number } = {
+      note: null,
+      index: -1,
+    };
 
-    // keep only the removed note and index so rolling back does not overwrite peer socket changes
     setNotes((prev) => {
-      removedIndex = prev.findIndex((n) => n._id === id);
-      if (removedIndex !== -1) {
-        removedNote = prev[removedIndex];
+      rollback.index = prev.findIndex((n) => n._id === id);
+      if (rollback.index !== -1) {
+        rollback.note = prev[rollback.index];
       }
       return prev.filter((n) => n._id !== id);
     });
@@ -81,31 +94,35 @@ export function useNotes(roomId) {
       await noteService.deleteNote(id);
     } catch (err) {
       console.error("Error deleting note:", err);
-      setError(err?.response?.data?.message || "Could not delete note.");
-      if (removedNote) {
+      setError(extractApiErrorMessage(err, "Could not delete note."));
+      if (rollback.note) {
+        const restoredNote = rollback.note;
         setNotes((prev) => {
           if (prev.some((n) => n._id === id)) return prev;
           const next = [...prev];
-          const insertAt = Math.min(Math.max(removedIndex, 0), next.length);
-          next.splice(insertAt, 0, removedNote);
+          const insertAt = Math.min(Math.max(rollback.index, 0), next.length);
+          next.splice(insertAt, 0, restoredNote);
           return next;
         });
       }
     }
   };
 
-  const updateNote = async (id, title, content) => {
+  const updateNote = async (
+    id: EntityId,
+    title: string,
+    content: string
+  ): Promise<void> => {
     const trimmedTitle = typeof title === "string" ? title.trim() : "";
     const trimmedContent = typeof content === "string" ? content.trim() : "";
     if (!trimmedTitle || !trimmedContent) return;
 
-    let previousNote = null;
+    const rollback: { previousNote: ClientNote | null } = { previousNote: null };
 
-    // snapshot just this note before applying optimistic update so other notes are untouched on rollback
     setNotes((prev) =>
       prev.map((n) => {
         if (n._id !== id) return n;
-        previousNote = n;
+        rollback.previousNote = n;
         return {
           ...n,
           title: trimmedTitle,
@@ -118,10 +135,9 @@ export function useNotes(roomId) {
     try {
       const res = await noteService.updateNote(id, {
         title: trimmedTitle,
-        content: trimmedContent
+        content: trimmedContent,
       });
 
-      // reconcile with authoritative server response instead of waiting solely on socket broadcast
       if (res?.data) {
         setNotes((prev) =>
           prev.map((n) => (n._id === id ? { ...res.data, isOptimistic: false } : n))
@@ -129,11 +145,10 @@ export function useNotes(roomId) {
       }
     } catch (err) {
       console.error("Error updating note:", err);
-      setError(err?.response?.data?.message || "Could not update note.");
-      if (previousNote) {
-        setNotes((prev) =>
-          prev.map((n) => (n._id === id ? previousNote : n))
-        );
+      setError(extractApiErrorMessage(err, "Could not update note."));
+      if (rollback.previousNote) {
+        const previous = rollback.previousNote;
+        setNotes((prev) => prev.map((n) => (n._id === id ? previous : n)));
       }
     }
   };
@@ -149,7 +164,7 @@ export function useNotes(roomId) {
     createNote,
     updateNote,
     saveEdit,
-    deleteNote
+    deleteNote,
   };
 }
 

@@ -1,11 +1,13 @@
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import React, { act, type Dispatch, type SetStateAction } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import socket from "../../../sockets";
+import type { ClientNote, ClientTask } from "../../../types/contracts";
 import useRoomPresence from "./useRoomPresence";
 import useNoteRealtime from "./useNoteRealtime";
 import useTaskRealtime from "./useTaskRealtime";
 
-const listeners = new Map();
+type SocketListener = (...args: unknown[]) => void;
+const listeners = new Map<string, Set<SocketListener>>();
 
 jest.mock("../../../sockets", () => ({
   __esModule: true,
@@ -16,29 +18,36 @@ jest.mock("../../../sockets", () => ({
   },
 }));
 
-const triggerSocket = (event, payload) => {
+const mockedSocket = jest.mocked(socket);
+
+const triggerSocket = (event: string, payload?: unknown) => {
   listeners.get(event)?.forEach((cb) => cb(payload));
 };
 
 describe("realtime state hooks", () => {
-  let container;
-  let root;
+  let container: HTMLDivElement;
+  let root: Root;
 
   beforeAll(() => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
     listeners.clear();
-    // CRA Jest enables resetMocks: true, so bind listener tracking in beforeEach
-    socket.on.mockImplementation((event, cb) => {
-      if (!listeners.has(event)) listeners.set(event, new Set());
-      listeners.get(event).add(cb);
-    });
-    socket.off.mockImplementation((event, cb) => {
-      listeners.get(event)?.delete(cb);
-    });
+    (mockedSocket.on as unknown as jest.Mock).mockImplementation(
+      (event: string, cb: SocketListener) => {
+        if (!listeners.has(event)) listeners.set(event, new Set());
+        listeners.get(event)?.add(cb);
+        return mockedSocket;
+      }
+    );
+    (mockedSocket.off as unknown as jest.Mock).mockImplementation(
+      (event: string, cb: SocketListener) => {
+        listeners.get(event)?.delete(cb);
+        return mockedSocket;
+      }
+    );
 
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -53,7 +62,12 @@ describe("realtime state hooks", () => {
   });
 
   test("useRoomPresence clears stale editing locks when an editor goes offline", () => {
-    let latest;
+    let latest: ReturnType<typeof useRoomPresence> | undefined;
+    const getLatest = () => {
+      if (!latest) throw new Error("useRoomPresence harness did not mount");
+      return latest;
+    };
+
     function Harness() {
       latest = useRoomPresence();
       return null;
@@ -72,28 +86,27 @@ describe("realtime state hooks", () => {
       });
     });
 
-    expect(latest.editingUsers).toEqual({ n1: "u2" });
+    expect(getLatest().editingUsers).toEqual({ n1: "u2" });
 
-    // u2 drops offline -> editing lock should be purged automatically
     act(() => {
       triggerSocket("online_users_update", ["u1"]);
     });
 
-    expect(latest.onlineUsers).toEqual(["u1"]);
-    expect(latest.editingUsers).toEqual({});
+    expect(getLatest().onlineUsers).toEqual(["u1"]);
+    expect(getLatest().editingUsers).toEqual({});
   });
 
   test("useNoteRealtime matches optimistic note by title, content, and user and deduplicates", () => {
-    let notesState = [
+    let notesState: ClientNote[] = [
       {
         _id: "temp-1",
         title: "Standup",
         content: "Done",
-        user: { _id: "u1" },
+        user: { _id: "u1", username: "alice" },
         isOptimistic: true,
       },
     ];
-    const setNotes = jest.fn((updater) => {
+    const setNotes: Dispatch<SetStateAction<ClientNote[]>> = jest.fn((updater) => {
       notesState = typeof updater === "function" ? updater(notesState) : updater;
     });
 
@@ -106,39 +119,42 @@ describe("realtime state hooks", () => {
       root.render(<Harness />);
     });
 
-    // peer note with same title but different content should NOT hijack u1's optimistic note
     act(() => {
       triggerSocket("note_created", {
         _id: "server-peer",
         title: "Standup",
         content: "Other notes",
-        user: { _id: "u2" },
+        room: "r1",
+        user: { _id: "u2", username: "bob" },
+        createdAt: "2026-01-01T00:00:00.000Z",
       });
     });
     expect(notesState).toHaveLength(2);
 
-    // u1's authoritative note arrives and swaps out temp-1
     act(() => {
       triggerSocket("note_created", {
         _id: "server-mine",
         title: "Standup",
         content: "Done",
-        user: { _id: "u1" },
+        room: "r1",
+        user: { _id: "u1", username: "alice" },
+        createdAt: "2026-01-01T00:00:00.000Z",
       });
     });
     expect(notesState.map((n) => n._id)).toEqual(["server-peer", "server-mine"]);
   });
 
   test("useTaskRealtime appends remote tasks without dropping unrelated optimistic tasks", () => {
-    let tasksState = [
+    let tasksState: ClientTask[] = [
       {
         _id: "temp-task-1",
         text: "Write tests",
-        createdBy: { _id: "u1" },
+        completed: false,
+        createdBy: { _id: "u1", username: "alice" },
         isOptimistic: true,
       },
     ];
-    const setTasks = jest.fn((updater) => {
+    const setTasks: Dispatch<SetStateAction<ClientTask[]>> = jest.fn((updater) => {
       tasksState = typeof updater === "function" ? updater(tasksState) : updater;
     });
 
@@ -151,12 +167,16 @@ describe("realtime state hooks", () => {
       root.render(<Harness />);
     });
 
-    // another user creates a task while u1's optimistic task is still in-flight
     act(() => {
       triggerSocket("task_created", {
         _id: "task-remote",
+        room: "r1",
         text: "Deploy backend",
-        createdBy: { _id: "u2" },
+        completed: false,
+        createdBy: { _id: "u2", username: "bob" },
+        completedAt: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
       });
     });
 

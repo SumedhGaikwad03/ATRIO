@@ -1,10 +1,12 @@
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import React, { act, type Dispatch, type SetStateAction } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import socket, { connectSocket, disconnectSocket } from "../../../sockets";
+import type { PopulatedRoomDTO } from "../../../types/contracts";
 import { clearAuthStorage } from "../../../utils/auth";
 import useRoomRealtime from "./useRoomRealtime";
 
-const listeners = new Map();
+type SocketListener = (...args: unknown[]) => void;
+const listeners = new Map<string, Set<SocketListener>>();
 
 jest.mock("../../../sockets", () => ({
   __esModule: true,
@@ -22,30 +24,37 @@ jest.mock("../../../utils/auth", () => ({
   clearAuthStorage: jest.fn(),
 }));
 
-const triggerSocket = (event, payload) => {
+const mockedSocket = jest.mocked(socket);
+
+const triggerSocket = (event: string, payload?: unknown) => {
   listeners.get(event)?.forEach((cb) => cb(payload));
 };
 
 describe("features/realtime/hooks/useRoomRealtime", () => {
-  let container;
-  let root;
+  let container: HTMLDivElement;
+  let root: Root;
 
   beforeAll(() => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   });
 
   beforeEach(() => {
     jest.clearAllMocks();
     listeners.clear();
-    socket.connected = false;
-    // CRA Jest enables resetMocks: true, so bind listener tracking in beforeEach
-    socket.on.mockImplementation((event, cb) => {
-      if (!listeners.has(event)) listeners.set(event, new Set());
-      listeners.get(event).add(cb);
-    });
-    socket.off.mockImplementation((event, cb) => {
-      listeners.get(event)?.delete(cb);
-    });
+    (mockedSocket as { connected: boolean }).connected = false;
+    (mockedSocket.on as unknown as jest.Mock).mockImplementation(
+      (event: string, cb: SocketListener) => {
+        if (!listeners.has(event)) listeners.set(event, new Set());
+        listeners.get(event)?.add(cb);
+        return mockedSocket;
+      }
+    );
+    (mockedSocket.off as unknown as jest.Mock).mockImplementation(
+      (event: string, cb: SocketListener) => {
+        listeners.get(event)?.delete(cb);
+        return mockedSocket;
+      }
+    );
 
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -60,9 +69,9 @@ describe("features/realtime/hooks/useRoomRealtime", () => {
   });
 
   test("connects, joins on initial connect and reconnect, and cleans up on unmount", () => {
-    const setRoom = jest.fn();
+    const setRoom: Dispatch<SetStateAction<PopulatedRoomDTO | null>> = jest.fn();
 
-    function Harness({ roomId }) {
+    function Harness({ roomId }: { roomId: string }) {
       useRoomRealtime({ roomId, setRoom });
       return null;
     }
@@ -79,7 +88,6 @@ describe("features/realtime/hooks/useRoomRealtime", () => {
     });
     expect(socket.emit).toHaveBeenCalledWith("join_room", "room-1");
 
-    // simulate reconnect later
     act(() => {
       triggerSocket("connect");
     });
@@ -95,13 +103,19 @@ describe("features/realtime/hooks/useRoomRealtime", () => {
   });
 
   test("updates room members live on member_added and memberLeft events", () => {
-    let roomState = {
+    let roomState: PopulatedRoomDTO | null = {
       _id: "room-1",
+      name: "Room 1",
+      createdBy: "u1",
       members: [{ _id: "u1", username: "alice" }],
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
     };
-    const setRoom = jest.fn((updater) => {
-      roomState = typeof updater === "function" ? updater(roomState) : updater;
-    });
+    const setRoom: Dispatch<SetStateAction<PopulatedRoomDTO | null>> = jest.fn(
+      (updater) => {
+        roomState = typeof updater === "function" ? updater(roomState) : updater;
+      }
+    );
 
     function Harness() {
       useRoomRealtime({ roomId: "room-1", setRoom });
@@ -115,21 +129,20 @@ describe("features/realtime/hooks/useRoomRealtime", () => {
     act(() => {
       triggerSocket("member_added", { userId: "u2", username: "bob" });
     });
-    expect(roomState.members).toEqual([
+    expect(roomState?.members).toEqual([
       { _id: "u1", username: "alice" },
       { _id: "u2", username: "bob" },
     ]);
 
-    // duplicate member_added should be ignored
     act(() => {
       triggerSocket("member_added", { userId: "u2", username: "bob" });
     });
-    expect(roomState.members).toHaveLength(2);
+    expect(roomState?.members).toHaveLength(2);
 
     act(() => {
       triggerSocket("memberLeft", { roomId: "room-1", userId: "u2" });
     });
-    expect(roomState.members).toEqual([{ _id: "u1", username: "alice" }]);
+    expect(roomState?.members).toEqual([{ _id: "u1", username: "alice" }]);
   });
 
   test("clears auth and triggers onAuthError when socket auth fails", () => {
