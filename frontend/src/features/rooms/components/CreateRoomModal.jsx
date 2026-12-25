@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ModalShell from "../common/ModalShell";
+import ModalShell from "../../../components/common/ModalShell";
 
 function CreateRoomModal({ show, onClose, onCreate }) {
   const [roomName, setRoomName] = useState("");

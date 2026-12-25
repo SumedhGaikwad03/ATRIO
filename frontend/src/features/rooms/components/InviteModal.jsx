@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import ModalShell from "../common/ModalShell";
+import ModalShell from "../../../components/common/ModalShell";
 
 function InviteModal({ show, onClose, onInvite }) {
   const [inviteEmail, setInviteEmail] = useState("");

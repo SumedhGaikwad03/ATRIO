@@ -1,8 +1,9 @@
 // utils/auth.js
 import { jwtDecode } from "jwt-decode";
+import { clearAuthSession, getToken, getUserId } from "./storage";
 
 export const isTokenValid = () => {
-  const token = localStorage.getItem("token");
+  const token = getToken();
   if (!token) return false;
 
   try {
@@ -15,13 +16,13 @@ export const isTokenValid = () => {
   }
 };
 
-// grab userId from localStorage first, and fall back to decoding the JWT
+// grab userId from storage first, and fall back to decoding the JWT
 // so existing logged-in sessions still work without forcing a re-login
 export const getCurrentUserId = () => {
-  const storedUserId = localStorage.getItem("userId");
+  const storedUserId = getUserId();
   if (storedUserId) return storedUserId;
 
-  const token = localStorage.getItem("token");
+  const token = getToken();
   if (!token) return null;
 
   try {
@@ -34,7 +35,5 @@ export const getCurrentUserId = () => {
 
 // wipe all auth keys together so no stale user data stays behind after logout or 401
 export const clearAuthStorage = () => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("username");
-  localStorage.removeItem("userId");
+  clearAuthSession();
 };

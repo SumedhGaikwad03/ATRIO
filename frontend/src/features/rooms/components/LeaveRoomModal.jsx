@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ModalShell from "../common/ModalShell";
+import ModalShell from "../../../components/common/ModalShell";
 
 function LeaveRoomModal({ show, onClose, onLeave }) {
   const [leaving, setLeaving] = useState(false);
