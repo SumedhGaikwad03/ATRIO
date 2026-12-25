@@ -34,11 +34,6 @@ describe("features/notes/utils/layout - getNoteRotation", () => {
   });
 
   test("produces different rotations for different IDs with distinct seeds", () => {
-    // 0x000 % 5 = 0 -> -3
-    // 0x001 % 5 = 1 -> -1.5
-    // 0x002 % 5 = 2 -> 0
-    // 0x003 % 5 = 3 -> 1.5
-    // 0x004 % 5 = 4 -> 3
     expect(getNoteRotation("id_000")).toBe(-3);
     expect(getNoteRotation("id_001")).toBe(-1.5);
     expect(getNoteRotation("id_002")).toBe(0);

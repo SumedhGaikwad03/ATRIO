@@ -1,3 +1,4 @@
+import { AxiosHeaders, type AxiosResponse } from "axios";
 import api from "../../../utils/api";
 import {
   getNotes,
@@ -16,6 +17,15 @@ jest.mock("../../../utils/api", () => ({
   },
 }));
 
+const mockedApi = jest.mocked(api);
+const buildAxiosResponse = <T,>(data: T): AxiosResponse<T> => ({
+  data,
+  status: 200,
+  statusText: "OK",
+  headers: {},
+  config: { headers: new AxiosHeaders() },
+});
+
 describe("features/notes/services/noteService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -23,13 +33,13 @@ describe("features/notes/services/noteService", () => {
 
   test("getNotes sends GET request to /rooms/:roomId/notes", async () => {
     const roomId = "room-123";
-    const mockResponse = { data: [{ _id: "note-1", title: "Note 1" }] };
-    api.get.mockResolvedValueOnce(mockResponse);
+    const mockResponse = buildAxiosResponse([{ _id: "note-1", title: "Note 1" }]);
+    mockedApi.get.mockResolvedValueOnce(mockResponse);
 
     const result = await getNotes(roomId);
 
-    expect(api.get).toHaveBeenCalledTimes(1);
-    expect(api.get).toHaveBeenCalledWith(`/rooms/${roomId}/notes`);
+    expect(mockedApi.get).toHaveBeenCalledTimes(1);
+    expect(mockedApi.get).toHaveBeenCalledWith(`/rooms/${roomId}/notes`);
     expect(result).toBe(mockResponse);
   });
 
@@ -39,13 +49,13 @@ describe("features/notes/services/noteService", () => {
       content: "Note content here",
       roomId: "room-123",
     };
-    const mockResponse = { data: { _id: "note-new", ...noteData } };
-    api.post.mockResolvedValueOnce(mockResponse);
+    const mockResponse = buildAxiosResponse({ _id: "note-new", ...noteData });
+    mockedApi.post.mockResolvedValueOnce(mockResponse);
 
     const result = await createNote(noteData);
 
-    expect(api.post).toHaveBeenCalledTimes(1);
-    expect(api.post).toHaveBeenCalledWith("/notes/add", noteData);
+    expect(mockedApi.post).toHaveBeenCalledTimes(1);
+    expect(mockedApi.post).toHaveBeenCalledWith("/notes/add", noteData);
     expect(result).toBe(mockResponse);
   });
 
@@ -55,25 +65,25 @@ describe("features/notes/services/noteService", () => {
       title: "Updated Title",
       content: "Updated Content",
     };
-    const mockResponse = { data: { _id: noteId, ...updatePayload } };
-    api.put.mockResolvedValueOnce(mockResponse);
+    const mockResponse = buildAxiosResponse({ _id: noteId, ...updatePayload });
+    mockedApi.put.mockResolvedValueOnce(mockResponse);
 
     const result = await updateNote(noteId, updatePayload);
 
-    expect(api.put).toHaveBeenCalledTimes(1);
-    expect(api.put).toHaveBeenCalledWith(`/notes/update/${noteId}`, updatePayload);
+    expect(mockedApi.put).toHaveBeenCalledTimes(1);
+    expect(mockedApi.put).toHaveBeenCalledWith(`/notes/update/${noteId}`, updatePayload);
     expect(result).toBe(mockResponse);
   });
 
   test("deleteNote sends DELETE request to /notes/delete/:noteId", async () => {
     const noteId = "note-123";
-    const mockResponse = { data: { message: "Note deleted" } };
-    api.delete.mockResolvedValueOnce(mockResponse);
+    const mockResponse = buildAxiosResponse({ message: "Note deleted" });
+    mockedApi.delete.mockResolvedValueOnce(mockResponse);
 
     const result = await deleteNote(noteId);
 
-    expect(api.delete).toHaveBeenCalledTimes(1);
-    expect(api.delete).toHaveBeenCalledWith(`/notes/delete/${noteId}`);
+    expect(mockedApi.delete).toHaveBeenCalledTimes(1);
+    expect(mockedApi.delete).toHaveBeenCalledWith(`/notes/delete/${noteId}`);
     expect(result).toBe(mockResponse);
   });
 });
