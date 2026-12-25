@@ -5,7 +5,6 @@ import { getNoteRotation } from "../utils/layout";
 
 function NoteCard({
   note,
-  layoutId,
   saveEdit,
   deleteNote,
   roomId,

@@ -36,7 +36,6 @@ function NotesBoard({
             {notes.map(note => (
               <NoteCard
                 key={note._id}
-                layoutId={note._id}
                 note={note}
                 saveEdit={saveEdit}
                 deleteNote={deleteNote}

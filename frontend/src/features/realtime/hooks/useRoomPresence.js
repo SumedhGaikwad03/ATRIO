@@ -57,11 +57,10 @@ export function useRoomPresence() {
     };
   }, []);
 
+  // only expose read-only presence state since socket listeners keep both updated automatically
   return {
     onlineUsers,
-    editingUsers,
-    setOnlineUsers,
-    setEditingUsers
+    editingUsers
   };
 }
 
