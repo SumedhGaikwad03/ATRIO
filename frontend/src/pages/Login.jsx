@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { login } from "../features/auth/services/authService";
 import { useNavigate } from "react-router-dom";
+import { setAuthSession } from "../utils/storage";
 import "../styles/auth.css";
 
 function Login() {
@@ -18,15 +19,18 @@ function Login() {
     setError("");
     try {
       const res = await login({ email, password });
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("username", res.data.username);
-      // save userId so presence indicators and optimistic task updates know who we are
-      if (res.data.userId) {
-        localStorage.setItem("userId", res.data.userId);
-      }
+      setAuthSession(res.data);
       navigate("/rooms");
-    } catch {
-      setError("Invalid email or password");
+    } catch (err) {
+      // show rate-limit or server outage messages instead of masking everything as wrong password
+      const status = err?.response?.status;
+      if (status === 429) {
+        setError(err.response?.data?.message || "Too many login attempts. Please wait a bit.");
+      } else if (!status || status >= 500) {
+        setError("Unable to reach the server right now. Please try again.");
+      } else {
+        setError(err.response?.data?.message || "Invalid email or password");
+      }
     } finally {
       setLoading(false);
     }

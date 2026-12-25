@@ -5,7 +5,6 @@ import { getNoteRotation } from "../utils/layout";
 
 function NoteCard({
   note,
-  layoutId,
   saveEdit,
   deleteNote,
   roomId,
@@ -15,7 +14,7 @@ function NoteCard({
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
 
-  const { startEditing, stopEditing } = useNoteEditingRealtime(roomId);
+  const { startEditing, stopEditing } = useNoteEditingRealtime({ roomId });
 
   // keep latest edit state in refs so navigating away mid-edit clears the peer lock on unmount
   const isEditingRef = useRef(isEditing);

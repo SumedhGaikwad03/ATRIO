@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import User from "../models/User_Model.js";
+import User from "../models/user.js";
 import dotenv from "dotenv";
 
 dotenv.config();

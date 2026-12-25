@@ -4,8 +4,8 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import http from 'http';
 
-import notesRouter from './routes/notes.js';
-import authRouter from './routes/Auth.js';
+import notesRouter, { roomNotesRouter } from './routes/notes.js';
+import authRouter from './routes/auth.js';
 import roomRouter from './routes/rooms.js';
 import taskrouter from './routes/tasks.js';
 
@@ -32,18 +32,23 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
-// MongoDB connection
-if (!process.env.MONGO_URI) {
-  console.error("Missing MONGO_URI environment variable");
-} else {
-  mongoose.connect(process.env.MONGO_URI)
-    .then(() => console.log("MongoDB connected"))
-    .catch((err) => console.error("Mongo error:", err));
+// Fail fast on missing critical configuration instead of serving broken DB/JWT requests
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
+  console.error("Missing required MONGO_URI or JWT_SECRET environment variable");
+  process.exit(1);
 }
+
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => console.log("MongoDB connected"))
+  .catch((err) => {
+    console.error("Mongo connection failed:", err);
+    process.exit(1);
+  });
 
 // Routes
 app.use('/api/notes', notesRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/rooms', roomNotesRouter);
 app.use("/api/rooms", taskrouter);
 app.use('/api/rooms', roomRouter);
 

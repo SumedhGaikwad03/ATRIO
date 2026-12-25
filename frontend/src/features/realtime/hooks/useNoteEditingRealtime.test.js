@@ -17,7 +17,7 @@ describe("features/realtime/hooks/useNoteEditingRealtime", () => {
     const roomId = "room-123";
     const noteId = "note-456";
 
-    const { startEditing } = useNoteEditingRealtime(roomId);
+    const { startEditing } = useNoteEditingRealtime({ roomId });
     startEditing(noteId);
 
     expect(socket.emit).toHaveBeenCalledTimes(1);
@@ -31,7 +31,7 @@ describe("features/realtime/hooks/useNoteEditingRealtime", () => {
     const roomId = "room-123";
     const noteId = "note-456";
 
-    const { stopEditing } = useNoteEditingRealtime(roomId);
+    const { stopEditing } = useNoteEditingRealtime({ roomId });
     stopEditing(noteId);
 
     expect(socket.emit).toHaveBeenCalledTimes(1);
@@ -41,12 +41,15 @@ describe("features/realtime/hooks/useNoteEditingRealtime", () => {
     });
   });
 
-  test("supports object configuration with custom socket or roomId property", () => {
+  test("supports overriding socket in the options object", () => {
     const customSocket = { emit: jest.fn() };
     const roomId = "room-custom";
     const noteId = "note-789";
 
-    const { startEditing, stopEditing } = useNoteEditingRealtime(customSocket, roomId);
+    const { startEditing, stopEditing } = useNoteEditingRealtime({
+      roomId,
+      socket: customSocket,
+    });
     startEditing(noteId);
     stopEditing(noteId);
 

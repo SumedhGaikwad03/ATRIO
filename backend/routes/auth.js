@@ -1,7 +1,7 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import User from "../models/User_Model.js";
+import User from "../models/user.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
@@ -21,8 +21,13 @@ router.post("/signup", authLimiter, async (req, res) => {
 
     // 1. Capacity check first — cheapest rejection
     if (process.env.USER_LIMIT_ENABLED === "true") {
+      const userLimit = Number.parseInt(process.env.USER_LIMIT || "", 10);
+      if (!Number.isFinite(userLimit)) {
+        console.error("USER_LIMIT_ENABLED is true but USER_LIMIT is invalid");
+        return res.status(500).json({ message: "Server configuration error" });
+      }
       const userCount = await User.countDocuments();
-      if (userCount >= parseInt(process.env.USER_LIMIT)) {
+      if (userCount >= userLimit) {
         return res.status(403).json({
           message: "Atrio is currently at capacity. Check back soon."
         });

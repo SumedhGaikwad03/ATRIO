@@ -66,6 +66,47 @@ describe("features/rooms/hooks - useRoom and useRooms", () => {
     });
   });
 
+  test("useRoom.addMember updates room.members without triggering a redundant fetchRoom", async () => {
+    roomService.getRoom.mockResolvedValueOnce({
+      data: {
+        _id: "room-1",
+        name: "Sprint",
+        members: [{ _id: "u1", username: "alice" }],
+      },
+    });
+    roomService.addMember.mockResolvedValueOnce({
+      data: {
+        message: "Member added successfully",
+        member: { _id: "u2", username: "bob" },
+      },
+    });
+
+    let latest;
+    function Harness() {
+      latest = useRoom("room-1");
+      return null;
+    }
+
+    act(() => {
+      root.render(<Harness />);
+    });
+
+    await act(async () => {
+      await latest.fetchRoom();
+    });
+
+    await act(async () => {
+      await latest.addMember("bob@example.com");
+    });
+
+    expect(roomService.getRoom).toHaveBeenCalledTimes(1);
+    expect(latest.loading).toBe(false);
+    expect(latest.room.members).toEqual([
+      { _id: "u1", username: "alice" },
+      { _id: "u2", username: "bob" },
+    ]);
+  });
+
   test("useRooms captures readable error when initial fetch or createRoom fails", async () => {
     const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
     roomService.getMyRooms.mockResolvedValueOnce({ data: [] });

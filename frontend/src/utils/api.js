@@ -1,5 +1,6 @@
 import axios from "axios";
 import { clearAuthStorage } from "./auth";
+import { getToken } from "./storage";
 import { disconnectSocket } from "../sockets";
 
 const api = axios.create({
@@ -7,7 +8,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = getToken();
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

@@ -1,21 +1,7 @@
 import defaultSocket from "../../../sockets";
 
-const useNoteEditingRealtime = (arg1, arg2) => {
-  let socket = defaultSocket;
-  let roomId;
-
-  if (typeof arg1 === "object" && arg1 !== null) {
-    if (arg1.emit) {
-      socket = arg1;
-      roomId = arg2;
-    } else {
-      roomId = arg1.roomId;
-      if (arg1.socket) socket = arg1.socket;
-    }
-  } else {
-    roomId = arg1;
-  }
-
+// standardize on an options object like the other realtime hooks instead of juggling 4 argument shapes
+const useNoteEditingRealtime = ({ roomId, socket = defaultSocket }) => {
   const startEditing = (noteId) => {
     socket.emit("note_editing_start", {
       roomId,

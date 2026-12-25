@@ -1,46 +1,15 @@
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
-import mongoose from "mongoose";
-import Room from "./models/room.js";
-import User from "./models/User_Model.js";
+import User from "./models/user.js";
+import assertRoomMember from "./utils/verifyRoomMember.js";
 import { ALLOWED_ORIGINS } from "./config/cors.js";
+import {
+  addPresence,
+  removePresence,
+  getOnlineUsers,
+} from "./realtime/presenceStore.js";
 
 let ioInstance = null;
-
-// roomId -> Map(userId -> socketCount)
-// this keeps track of online users in each room across multiple open tabs for a single-node server.
-// if scaling horizontally across multiple backend nodes later, swap this Map for @socket.io/redis-adapter + Redis.
-const roomOnlineUsers = new Map();
-
-function addPresence(roomKey, userId) {
-  if (!roomOnlineUsers.has(roomKey)) {
-    roomOnlineUsers.set(roomKey, new Map());
-  }
-  const userMap = roomOnlineUsers.get(roomKey);
-  const currentCount = userMap.get(userId) || 0;
-  userMap.set(userId, currentCount + 1);
-}
-
-function removePresence(roomKey, userId) {
-  const userMap = roomOnlineUsers.get(roomKey);
-  if (!userMap) return;
-
-  const currentCount = userMap.get(userId) || 0;
-  if (currentCount <= 1) {
-    userMap.delete(userId);
-  } else {
-    userMap.set(userId, currentCount - 1);
-  }
-
-  if (userMap.size === 0) {
-    roomOnlineUsers.delete(roomKey);
-  }
-}
-
-function getOnlineUsers(roomKey) {
-  const userMap = roomOnlineUsers.get(roomKey);
-  return userMap ? Array.from(userMap.keys()).map((id) => id.toString()) : [];
-}
 
 export const initSocket = (server) => {
   if (ioInstance) {
@@ -102,17 +71,9 @@ export const initSocket = (server) => {
     // JOIN ROOM
     socket.on("join_room", async (roomId) => {
       try {
-        if (!mongoose.Types.ObjectId.isValid(roomId)) {
-          return socket.emit("socket_error", { message: "Invalid room ID" });
-        }
-
-        const room = await Room.findOne({
-          _id: roomId,
-          members: socket.userId
-        }).lean();
-
+        const { room, error } = await assertRoomMember(roomId, socket.userId, { lean: true });
         if (!room) {
-          return socket.emit("socket_error", { message: "Access denied" });
+          return socket.emit("socket_error", { message: error.message });
         }
 
         const roomKey = roomId.toString();

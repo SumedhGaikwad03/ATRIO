@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
 import * as noteService from "../services/noteService";
 import { getCurrentUserId } from "../../../utils/auth";
+import { getUsername } from "../../../utils/storage";
 
 export function useNotes(roomId) {
   const [notes, setNotes] = useState([]);
@@ -33,7 +34,7 @@ export function useNotes(roomId) {
       room: roomId,
       user: {
         _id: currentUserId,
-        username: localStorage.getItem("username"),
+        username: getUsername(),
       },
       isOptimistic: true
     };

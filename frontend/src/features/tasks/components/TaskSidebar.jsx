@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import TaskItem from "./TaskItem";
 
 function TaskSidebar({
   show,
@@ -10,6 +11,7 @@ function TaskSidebar({
   updateTask,
   deleteTask,
 }) {
+  const [taskText, setTaskText] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
   const completedTasks = tasks.filter((t) => t.completed).length;
@@ -92,79 +94,12 @@ function TaskSidebar({
                 ...tasks.filter((t) => !t.completed),
                 ...tasks.filter((t) => t.completed),
               ].map((task) => (
-                <div
+                <TaskItem
                   key={task._id}
-                  className="task-card"
-                  style={{ opacity: task.completed ? 0.6 : 1 }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={task.completed}
-                    style={{
-                      marginTop: "2px",
-                      accentColor: "#f97316",
-                      width: "15px",
-                      height: "15px",
-                      cursor: "pointer",
-                      flexShrink: 0,
-                    }}
-                    onChange={async () => {
-                      if (task.isOptimistic) return;
-
-                      const updated = !task.completed;
-
-                      try {
-                        await updateTask(task._id, {
-                          completed: updated,
-                        });
-                      } catch {
-                        // useTasks handles rollback
-                      }
-                    }}
-                  />
-                  <div style={{ flex: 1, minWidth: 0, marginLeft: "10px" }}>
-                    <p
-                      style={{
-                        fontSize: "13px",
-                        fontWeight: 500,
-                        lineHeight: 1.4,
-                        color: task.completed ? "#a8a29e" : "#1c1917",
-                        textDecoration: task.completed
-                          ? "line-through"
-                          : "none",
-                        marginBottom: "3px",
-                      }}
-                    >
-                      {task.text}
-                    </p>
-                    {task.createdBy?.username && (
-                      <p
-                        style={{
-                          fontSize: "10px",
-                          color: "#f97316",
-                          fontWeight: 500,
-                        }}
-                      >
-                        {task.createdBy.username}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`Delete task: ${task.text}`}
-                    className="task-delete-btn"
-                    onClick={async () => {
-                      if (task.isOptimistic) return;
-                      try {
-                        await deleteTask(task._id);
-                      } catch {
-                        // useTasks handles rollback
-                      }
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
+                  task={task}
+                  onToggle={updateTask}
+                  onDelete={deleteTask}
+                />
               ))}
 
               {tasks.length === 0 && (
@@ -229,17 +164,20 @@ function TaskSidebar({
                 placeholder="Add a task and press Enter…"
                 aria-label="Add a task"
                 className="task-input"
+                value={taskText}
+                onChange={(e) => setTaskText(e.target.value)}
                 onKeyDown={async (e) => {
-                  if (e.key === "Enter" && e.target.value.trim()) {
+                  if (e.key === "Enter" && taskText.trim()) {
                     if (isAdding) return;
                     setIsAdding(true);
-                    const text = e.target.value.trim();
-                    e.target.value = "";
+                    const text = taskText.trim();
+                    setTaskText("");
 
                     try {
                       await createTask(text);
                     } catch {
-                      // useTasks already rolled back the optimistic task
+                      // restore the user's draft text if creating the task failed
+                      setTaskText((current) => current || text);
                     } finally {
                       setIsAdding(false);
                     }
