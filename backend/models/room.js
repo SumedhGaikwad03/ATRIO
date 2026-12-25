@@ -28,16 +28,15 @@ const RoomSchema = new mongoose.Schema({
 
 }
 );
-RoomSchema.pre("findOneAndDelete", async function (next) {
-
+// cascade delete so orphan notes and tasks do not pile up when the last member leaves a room
+RoomSchema.pre("findOneAndDelete", async function () {
   const room = await this.model.findOne(this.getFilter());
 
   if (room) {
-    await mongoose.model("Note").deleteMany({ roomId: room._id });
-    await mongoose.model("Task").deleteMany({ roomId: room._id });
+    // Note and Task schemas store the workspace reference under "room" (not "roomId")
+    await mongoose.model("Note").deleteMany({ room: room._id });
+    await mongoose.model("Task").deleteMany({ room: room._id });
   }
-
-  next();
 });
 
 

@@ -15,6 +15,9 @@ dotenv.config();
 
 const app = express();
 
+// trust the first reverse proxy hop (e.g. Render) so req.ip uses the real client IP for rate limiting
+app.set("trust proxy", 1);
+
 // CORS configuration
 // from the entry point of app and who can give a command to the backend server and who can access the backend server
 app.use(cors({

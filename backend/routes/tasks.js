@@ -50,16 +50,21 @@ router.get("/:roomId/tasks", authMiddleware, async (req, res) => {
   CREATE task
 */
 router.post("/:roomId/tasks", authMiddleware, async (req, res) => {
-    const io = getIO();
-    console.log(" TASK POST ROUTE HIT");
-console.log(" IO instance exists:", !!io);
   try {
     const { roomId } = req.params;
     const { text } = req.body;
 
-    if (!text?.trim()) {
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({ message: "Invalid room ID" });
+    }
+
+    if (typeof text !== "string" || !text.trim()) {
       return res.status(400).json({ message: "Task text required" });
     }
+
+    const io = getIO();
+    console.log(" TASK POST ROUTE HIT");
+    console.log(" IO instance exists:", !!io);
 
     const room = await Room.findOne({
       _id: roomId,
@@ -71,14 +76,13 @@ console.log(" IO instance exists:", !!io);
     }
 
     let task = await Task.create({
-  room: roomId,
-  text: text.trim(),
-  createdBy: req.userId
-});
+      room: roomId,
+      text: text.trim(),
+      createdBy: req.userId
+    });
 
-task = await task.populate("createdBy", "username");
-   console.log(" Emitting task_created to:", roomId.toString());
-    const io = getIO();
+    task = await task.populate("createdBy", "username");
+    console.log(" Emitting task_created to:", roomId.toString());
     io.to(roomId.toString()).emit("task_created", task);
     console.log(" Emit done");
 
@@ -118,7 +122,11 @@ router.put("/:roomId/tasks/:taskId", authMiddleware, async (req, res) => {
       return res.status(403).json({ message: "Access denied" });
     }
 
-    if (typeof text === "string") {
+    // reject blank task text edits upfront instead of letting Mongoose throw a 500
+    if (text !== undefined) {
+      if (typeof text !== "string" || !text.trim()) {
+        return res.status(400).json({ message: "Task text cannot be empty" });
+      }
       task.text = text.trim();
     }
 

@@ -19,15 +19,15 @@ router.post('/create', authMiddleware, async (req, res) => {
 
     const { name } = req.body;
 
-    // checking if room name is empty or contains only spaces
-    if (!name || !name.trim()) {
+    // checking if room name is a valid non-empty string
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         message: "Room name cannot be empty"
       });
     }
 
     const room = new Room({
-      name,
+      name: name.trim(),
       createdBy: req.userId, // we are getting user id from token and then we are using that user id to create a room for that user only
       members: [req.userId] // when a room is created the creator is also a member of that room so we are adding that user id to members array
     });
@@ -87,6 +87,12 @@ router.get('/:roomId/notes', authMiddleware, async (req, res) => {
 
     const { roomId } = req.params;
 
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({
+        message: "Invalid room ID"
+      });
+    }
+
     // checking if user is a member of the room before allowing access to notes
     const room = await Room.findOne({
       _id: roomId,
@@ -130,6 +136,12 @@ router.get("/:roomId", authMiddleware, async (req, res) => {
 
     const { roomId } = req.params;
 
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({
+        message: "Invalid room ID"
+      });
+    }
+
     const room = await Room.findOne({
       _id: roomId,
       members: req.userId
@@ -165,6 +177,15 @@ router.put("/:roomId/add-member", authMiddleware, async (req, res) => {
     const { roomId } = req.params;
     const { userEmail } = req.body;
 
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({ message: "Invalid room ID" });
+    }
+
+    // make sure email is a clean string so invalid types or query objects get rejected early
+    if (typeof userEmail !== "string" || !userEmail.trim()) {
+      return res.status(400).json({ message: "Valid user email is required" });
+    }
+
     const io = getIO(); // declare once
 
     const room = await Room.findById(roomId);
@@ -172,12 +193,25 @@ router.put("/:roomId/add-member", authMiddleware, async (req, res) => {
       return res.status(404).json({ message: "Room not found" });
     }
 
-    const user = await User.findOne({ email: userEmail });
+    // only an existing member of this room should be allowed to invite other users
+    const isRequesterMember = room.members.some(
+      (memberId) => memberId.toString() === req.userId.toString()
+    );
+    if (!isRequesterMember) {
+      return res.status(403).json({ message: "Access denied to this room" });
+    }
+
+    const normalizedEmail = userEmail.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
 
-    if (room.members.includes(user._id)) {
+    // compare string ids so ObjectId vs string mismatches never let duplicates slip through
+    const isAlreadyMember = room.members.some(
+      (memberId) => memberId.toString() === user._id.toString()
+    );
+    if (isAlreadyMember) {
       return res.status(400).json({ message: "User already in room" });
     }
 
@@ -214,31 +248,39 @@ router.put("/:roomId/add-member", authMiddleware, async (req, res) => {
 
 //remove member from room
 router.delete("/:roomId/leave", authMiddleware, async (req, res) => {
-   const { roomId } = req.params;
-    const userId = req.userId;
-  try {
-   const room = await Room.findById(roomId);
-    if (!room.members.includes(userId)) {
-  return res.status(403).json({ message: "You are not a member of this room" });
-}
+  const { roomId } = req.params;
+  const userId = req.userId;
 
+  try {
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({ message: "Invalid room ID" });
+    }
+
+    const room = await Room.findById(roomId);
+    // check that the room actually exists before touching room.members (avoids null crash)
     if (!room) {
       return res.status(404).json({ message: "Room not found" });
     }
 
+    const isMember = room.members.some(
+      (member) => member.toString() === userId.toString()
+    );
+    if (!isMember) {
+      return res.status(403).json({ message: "You are not a member of this room" });
+    }
+
     room.members = room.members.filter(
-      member => member.toString() !== userId
+      (member) => member.toString() !== userId.toString()
     );
 
     const io = getIO();
     io.to(roomId).emit("memberLeft", { roomId, userId });
 
-     // if no members left → delete room
+    // if no members left → delete room (triggers cascade delete hook for notes and tasks)
     if (room.members.length === 0) {
       await Room.findByIdAndDelete(roomId);
       return res.json({ message: "Room deleted (last member left)" });
     }
-
 
     await room.save();
 
@@ -256,6 +298,12 @@ router.delete("/:roomId/leave", authMiddleware, async (req, res) => {
 /*router.get("/:roomId/activity", authMiddleware, async (req, res) => {
   try {
     const { roomId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({
+        message: "Invalid room ID"
+      });
+    }
 
     const room = await Room.findOne({
       _id: roomId,

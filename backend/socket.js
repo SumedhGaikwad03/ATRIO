@@ -2,6 +2,7 @@ import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import Room from "./models/room.js";
+import User from "./models/User_Model.js";
 
 let ioInstance = null;
 // roomId -> Map(userId -> socketCount)
@@ -33,7 +34,7 @@ export const initSocket = (server) => {
 });
 
   // 🔐 JWT Authentication
-  ioInstance.use((socket, next) => {
+  ioInstance.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
       const jwtSecret = process.env.JWT_SECRET;
@@ -49,7 +50,20 @@ export const initSocket = (server) => {
         return next(new Error("Invalid token payload"));
       }
 
-      socket.userId = decoded.userId;
+      // mirror HTTP authMiddleware checks so users who changed password cannot open new sockets with old tokens
+      const user = await User.findById(decoded.userId).select("passwordChangedAt").lean();
+      if (!user) {
+        return next(new Error("Authentication error"));
+      }
+
+      if (
+        user.passwordChangedAt &&
+        decoded.iat * 1000 < new Date(user.passwordChangedAt).getTime()
+      ) {
+        return next(new Error("Token invalidated due to password change"));
+      }
+
+      socket.userId = decoded.userId.toString();
 
       next();
     } catch (err) {
@@ -78,6 +92,12 @@ export const initSocket = (server) => {
       }
 
       const roomKey = roomId.toString();
+
+      // if this socket was already attached to a different room, clean up that presence first
+      if (socket.roomId && socket.roomId !== roomKey) {
+        handleDisconnect(socket);
+      }
+
       socket.join(roomKey);
 
       // ----- PRESENCE LOGIC -----
@@ -100,22 +120,33 @@ export const initSocket = (server) => {
   });
 
   // 🔥 NOTE EDITING START
-  socket.on("note_editing_start", ({ roomId, noteId }) => {
-    const roomKey = roomId.toString();
+  socket.on("note_editing_start", (payload) => {
+    // guard against malformed payloads so missing fields never crash the socket server
+    if (!payload?.roomId || !payload?.noteId) return;
+
+    const roomKey = payload.roomId.toString();
+
+    // only let sockets broadcast edit status into the room they actually joined and passed auth for
+    if (socket.roomId !== roomKey || !socket.rooms.has(roomKey)) return;
 
     socket.to(roomKey).emit("note_editing_update", {
-      noteId,
+      noteId: payload.noteId,
       userId: socket.userId,
       isEditing: true
     });
   });
 
   // 🔥 NOTE EDITING STOP
-  socket.on("note_editing_stop", ({ roomId, noteId }) => {
-    const roomKey = roomId.toString();
+  socket.on("note_editing_stop", (payload) => {
+    if (!payload?.roomId || !payload?.noteId) return;
+
+    const roomKey = payload.roomId.toString();
+
+    // same room check on stop so users cannot spoof editing state for other rooms
+    if (socket.roomId !== roomKey || !socket.rooms.has(roomKey)) return;
 
     socket.to(roomKey).emit("note_editing_update", {
-      noteId,
+      noteId: payload.noteId,
       userId: socket.userId,
       isEditing: false
     });
@@ -140,6 +171,10 @@ export const initSocket = (server) => {
 function handleDisconnect(socket) {
   const roomKey = socket.roomId;
   if (!roomKey) return;
+
+  // leave the Socket.io channel and clear socket.roomId so a later disconnect does not double-decrement presence
+  socket.leave(roomKey);
+  socket.roomId = null;
 
   const userMap = roomOnlineUsers.get(roomKey);
   if (!userMap) return;

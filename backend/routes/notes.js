@@ -2,6 +2,7 @@
 
 import authMiddleware from '../middleware/auth.js';
 import express from 'express';
+import mongoose from 'mongoose';
 import Note from '../models/note.js';
 import Room from '../models/room.js';
 //import Activity from '../models/activity.js';
@@ -45,9 +46,21 @@ router.post('/add', authMiddleware, async (req, res) => {
 
     const { title, content, roomId } = req.body;
 
-    if (!title?.trim() || !content?.trim()) {
+    if (
+      typeof title !== "string" ||
+      typeof content !== "string" ||
+      !title.trim() ||
+      !content.trim()
+    ) {
       return res.status(400).json({
         message: "Title and content are required"
+      });
+    }
+
+    // reject missing or invalid roomIds cleanly before hitting Mongoose
+    if (!roomId || !mongoose.Types.ObjectId.isValid(roomId)) {
+      return res.status(400).json({
+        message: "Invalid room ID"
       });
     }
 
@@ -166,6 +179,12 @@ router.put('/update/:id', authMiddleware, async (req, res) => {
     const { title, content } = req.body;
    // const roomId = req.body.roomId;
 
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid note ID"
+      });
+    }
+
     const note = await Note.findById(id);
 
     if (!note) {
@@ -186,8 +205,24 @@ router.put('/update/:id', authMiddleware, async (req, res) => {
       });
     }
 
-    note.title = title ?? note.title;
-    note.content = content ?? note.content;
+    // validate updated title/content so edits cannot save empty strings or invalid types
+    if (title !== undefined) {
+      if (typeof title !== "string" || !title.trim()) {
+        return res.status(400).json({
+          message: "Title cannot be empty"
+        });
+      }
+      note.title = title.trim();
+    }
+
+    if (content !== undefined) {
+      if (typeof content !== "string" || !content.trim()) {
+        return res.status(400).json({
+          message: "Content cannot be empty"
+        });
+      }
+      note.content = content.trim();
+    }
 
     await note.save();
     const populatedNote = await note.populate("user", "username");
@@ -229,6 +264,12 @@ router.delete('/delete/:id', authMiddleware, async (req, res) => {
   try {
 
     const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        message: "Invalid note ID"
+      });
+    }
 
     const note = await Note.findById(id);
 
