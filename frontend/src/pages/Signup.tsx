@@ -1,18 +1,25 @@
-import { useState } from "react";
-import { signup } from "../features/auth/services/authService";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { signup } from "../features/auth/services/authService";
+import type { SignupRequest } from "../types/contracts";
+import { extractApiErrorMessage } from "../utils/error";
 import "../styles/auth.css";
 
 function Signup() {
-  const [form, setForm] = useState({ username: "", email: "", password: "" });
+  const [form, setForm] = useState<SignupRequest>({
+    username: "",
+    email: "",
+    password: "",
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) =>
+    setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (loading) return;
     setLoading(true);
@@ -21,25 +28,24 @@ function Signup() {
       await signup(form);
       navigate("/login");
     } catch (err) {
-      setError(err.response?.data?.message || "Signup failed");
+      setError(extractApiErrorMessage(err, "Signup failed"));
     } finally {
       setLoading(false);
     }
   };
 
-  const filled = [form.username, form.email, form.password].filter((v) => v.trim()).length;
+  const filled = [form.username, form.email, form.password].filter((v) =>
+    v.trim()
+  ).length;
 
   return (
     <div className="atrio-auth">
-
-      {/* Blobs */}
       <div className="blob blob-1" />
       <div className="blob blob-2" />
       <div className="blob blob-3" />
       <div className="blob blob-4" />
       <div className="blob blob-5" />
 
-      {/* Shapes */}
       <div className="shape sq1" /><div className="shape sq2" />
       <div className="shape sq3" /><div className="shape sq4" />
       <div className="shape sq5" /><div className="shape sq6" />
@@ -47,27 +53,35 @@ function Signup() {
       <div className="shape c3" /><div className="shape c4" />
 
       <div className="auth-wrap">
-
-        {/* ── ABOVE CARD ── */}
         <div className="above-card">
           <div className="logo-row">
-            <div className="logo-mark"><span>A</span></div>
-            <div className="logo-name">Atri<em>o</em></div>
+            <div className="logo-mark">
+              <span>A</span>
+            </div>
+            <div className="logo-name">
+              Atri<em>o</em>
+            </div>
           </div>
           <p className="tagline">Where your team thinks out loud — together.</p>
           <div className="pills">
-            <span className="pill"><span className="pill-dot" />Real-time rooms</span>
-            <span className="pill"><span className="pill-dot" />Live collaboration</span>
-            <span className="pill"><span className="pill-dot" />Shared notes</span>
+            <span className="pill">
+              <span className="pill-dot" />
+              Real-time rooms
+            </span>
+            <span className="pill">
+              <span className="pill-dot" />
+              Live collaboration
+            </span>
+            <span className="pill">
+              <span className="pill-dot" />
+              Shared notes
+            </span>
           </div>
         </div>
 
-        {/* ── GLASS CARD ── */}
         <div className="auth-card">
           <div className="card-shine" />
           <div className="card-body">
-
-            {/* native form lets keyboard users submit on Enter without clicking */}
             <form onSubmit={handleSubmit}>
               <div className="field">
                 <label htmlFor="signup-username">Username</label>
@@ -111,7 +125,6 @@ function Signup() {
                 />
               </div>
 
-              {/* Progress dots */}
               <div className="progress-dots" aria-hidden="true">
                 <div className={`dot ${filled >= 1 ? "active" : ""}`} />
                 <div className={`dot ${filled >= 2 ? "active" : ""}`} />
@@ -120,20 +133,40 @@ function Signup() {
 
               {error && (
                 <div className="auth-error" role="alert">
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="7" stroke="#dc2626" strokeWidth="1.5"/>
-                    <path d="M8 5v3.5M8 11v.5" stroke="#dc2626" strokeWidth="1.5" strokeLinecap="round"/>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <circle cx="8" cy="8" r="7" stroke="#dc2626" strokeWidth="1.5" />
+                    <path
+                      d="M8 5v3.5M8 11v.5"
+                      stroke="#dc2626"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
                   </svg>
                   {error}
                 </div>
               )}
 
               <button type="submit" className="auth-btn" disabled={loading}>
-                {loading ? <><span className="spinner" />Creating account…</> : "Create account →"}
+                {loading ? (
+                  <>
+                    <span className="spinner" />
+                    Creating account…
+                  </>
+                ) : (
+                  "Create account →"
+                )}
               </button>
             </form>
 
-            <div className="auth-divider"><span>or</span></div>
+            <div className="auth-divider">
+              <span>or</span>
+            </div>
 
             <div className="auth-footer">
               Already have an account?{" "}
@@ -145,10 +178,8 @@ function Signup() {
                 Sign in
               </button>
             </div>
-
           </div>
         </div>
-
       </div>
     </div>
   );

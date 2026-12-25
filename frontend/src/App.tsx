@@ -1,10 +1,15 @@
 import { Suspense, lazy } from "react";
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
+import {
+  BrowserRouter as Router,
+  Navigate,
+  Route,
+  Routes,
+} from "react-router-dom";
 
 import PrivateRoute from "./components/common/PrivateRoute";
 import { isTokenValid } from "./utils/auth";
 
-// split page bundles by route so users on login/rooms do not download RoomView code upfront
+// Split page bundles by route so users on login/rooms do not download RoomView code upfront.
 const Signup = lazy(() => import("./pages/Signup"));
 const Login = lazy(() => import("./pages/Login"));
 const Rooms = lazy(() => import("./pages/Rooms"));
@@ -15,7 +20,8 @@ function RouteFallback() {
     <div
       style={{
         minHeight: "100vh",
-        background: "linear-gradient(135deg,#fffbeb 0%,#fef3c7 35%,#fff7ed 65%,#ffedd5 100%)",
+        background:
+          "linear-gradient(135deg,#fffbeb 0%,#fef3c7 35%,#fff7ed 65%,#ffedd5 100%)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -44,7 +50,11 @@ function App() {
             <Route
               path="/"
               element={
-                isTokenValid() ? <Navigate to="/rooms" /> : <Navigate to="/login" />
+                isTokenValid() ? (
+                  <Navigate to="/rooms" />
+                ) : (
+                  <Navigate to="/login" />
+                )
               }
             />
             <Route
