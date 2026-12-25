@@ -76,7 +76,12 @@ export const createNoteBodySchema = z.object({
   content: z.string({ required_error: "Title and content are required", invalid_type_error: "Title and content are required" })
     .transform((value) => value.trim())
     .refine((value) => value.length > 0, "Title and content are required"),
-  roomId: z.string().min(1, "Invalid room ID"),
+  roomId: z
+    .string({
+      required_error: "Invalid room ID",
+      invalid_type_error: "Invalid room ID",
+    })
+    .min(1, "Invalid room ID"),
 });
 
 export const updateNoteBodySchema = z.object({
