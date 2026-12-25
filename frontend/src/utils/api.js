@@ -1,4 +1,6 @@
 import axios from "axios";
+import { clearAuthStorage } from "./auth";
+import { disconnectSocket } from "../sockets";
 
 const api = axios.create({
   baseURL: process.env.REACT_APP_API_URL,
@@ -18,8 +20,12 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem("token");
-      window.location.href = "/login";
+      // clear the full session and drop the socket when the server rejects our token
+      clearAuthStorage();
+      disconnectSocket();
+      if (window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
     }
     return Promise.reject(error);
   }

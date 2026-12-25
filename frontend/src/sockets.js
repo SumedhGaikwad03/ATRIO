@@ -16,4 +16,11 @@ export const connectSocket = () => {
   socket.connect();
 };
 
+// close the active socket cleanly when logging out or losing auth so old sessions do not linger
+export const disconnectSocket = () => {
+  if (socket.connected) {
+    socket.disconnect();
+  }
+};
+
 export default socket;

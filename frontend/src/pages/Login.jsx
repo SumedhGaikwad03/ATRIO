@@ -19,6 +19,10 @@ function Login() {
       const res = await login({ email, password });
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("username", res.data.username);
+      // save userId so presence indicators and optimistic task updates know who we are
+      if (res.data.userId) {
+        localStorage.setItem("userId", res.data.userId);
+      }
       navigate("/rooms");
     } catch {
       setError("Invalid email or password");

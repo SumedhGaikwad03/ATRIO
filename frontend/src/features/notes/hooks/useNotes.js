@@ -1,9 +1,10 @@
 import { useState } from "react";
 import * as noteService from "../services/noteService";
+import { getCurrentUserId } from "../../../utils/auth";
 
 export function useNotes(roomId) {
   const [notes, setNotes] = useState([]);
-  const currentUserId = localStorage.getItem("userId");
+  const currentUserId = getCurrentUserId();
 
   const fetchNotes = async () => {
     try {

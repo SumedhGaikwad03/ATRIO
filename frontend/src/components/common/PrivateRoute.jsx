@@ -1,13 +1,13 @@
 import { Navigate } from "react-router-dom";
+import { isTokenValid } from "../../utils/auth";
 
 function PrivateRoute({ children }) {
-  const token = localStorage.getItem("token");
-
-  return token ? children : <Navigate to="/login" />;
+  // validate JWT expiry instead of just checking if a token string exists in localStorage
+  return isTokenValid() ? children : <Navigate to="/login" replace />;
 }
 
 export default PrivateRoute;
 // this improves client side ux control  by ensuring that only authenticated users can access certain routes, 
-// and it also provides a better user experience by redirecting unauthenticated users to the login page. and the users with tokens
+// and it also provides a better user experience by redirecting unauthenticated users to the login page. and the users with valid tokens
 // can access the rooms and notes page without any issues.
 // it can used as a reuable heck point for any future routes that need auth 

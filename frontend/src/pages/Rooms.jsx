@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import useRooms from "../features/rooms/hooks/useRooms";
 import CreateRoomModal from "../components/modals/CreateRoomModal";
 import LeaveRoomModal from "../components/modals/LeaveRoomModal";
+import { clearAuthStorage } from "../utils/auth";
+import { disconnectSocket } from "../sockets";
 
 function Rooms() {
   const {
@@ -39,8 +41,9 @@ function Rooms() {
 
   /* ── LOGOUT ── */
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("username");
+    // clear all stored session keys and close any open socket before heading back to login
+    clearAuthStorage();
+    disconnectSocket();
     navigate("/login");
   };
 

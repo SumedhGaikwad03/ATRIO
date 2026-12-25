@@ -1,5 +1,6 @@
 import { useState } from "react";
 import * as taskService from "../services/taskService";
+import { getCurrentUserId } from "../../../utils/auth";
 
 export function useTasks(roomId) {
   const [tasks, setTasks] = useState([]);
@@ -23,7 +24,7 @@ export function useTasks(roomId) {
     _id: tempId,
     text,
     completed: false,
-    createdBy: { _id: localStorage.getItem("userId") },
+    createdBy: { _id: getCurrentUserId() },
     isOptimistic: true
   };
 

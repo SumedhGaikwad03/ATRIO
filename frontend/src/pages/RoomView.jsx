@@ -18,6 +18,7 @@ import RoomHeader from "../features/rooms/components/RoomHeader";
 import TaskSidebar from "../features/tasks/components/TaskSidebar";
 import NotesBoard from "../features/notes/components/NotesBoard";
 import BetaModal from "../components/modals/BetaModal";
+import { getCurrentUserId } from "../utils/auth";
 
 import "../styles/room.css";
 
@@ -71,7 +72,7 @@ function RoomView() {
   } = useRoomPresence();
 
   // ── current user ──
-  const currentUserId = localStorage.getItem("userId");
+  const currentUserId = getCurrentUserId();
   const currentUsername = localStorage.getItem("username");
 
   // ── document title ──
