@@ -59,7 +59,7 @@ function Rooms() {
       await leaveRoom(roomId);
       setShowLeaveModal(false);
     } catch (err) {
-      setShowLeaveModal(false);
+      // keep error visible in ErrorToast while leaving modal state untouched if failed
     }
   };
 

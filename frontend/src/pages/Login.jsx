@@ -21,8 +21,16 @@ function Login() {
       const res = await login({ email, password });
       setAuthSession(res.data);
       navigate("/rooms");
-    } catch {
-      setError("Invalid email or password");
+    } catch (err) {
+      // show rate-limit or server outage messages instead of masking everything as wrong password
+      const status = err?.response?.status;
+      if (status === 429) {
+        setError(err.response?.data?.message || "Too many login attempts. Please wait a bit.");
+      } else if (!status || status >= 500) {
+        setError("Unable to reach the server right now. Please try again.");
+      } else {
+        setError(err.response?.data?.message || "Invalid email or password");
+      }
     } finally {
       setLoading(false);
     }

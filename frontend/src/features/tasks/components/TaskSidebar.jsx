@@ -11,6 +11,7 @@ function TaskSidebar({
   updateTask,
   deleteTask,
 }) {
+  const [taskText, setTaskText] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
   const completedTasks = tasks.filter((t) => t.completed).length;
@@ -163,17 +164,20 @@ function TaskSidebar({
                 placeholder="Add a task and press Enter…"
                 aria-label="Add a task"
                 className="task-input"
+                value={taskText}
+                onChange={(e) => setTaskText(e.target.value)}
                 onKeyDown={async (e) => {
-                  if (e.key === "Enter" && e.target.value.trim()) {
+                  if (e.key === "Enter" && taskText.trim()) {
                     if (isAdding) return;
                     setIsAdding(true);
-                    const text = e.target.value.trim();
-                    e.target.value = "";
+                    const text = taskText.trim();
+                    setTaskText("");
 
                     try {
                       await createTask(text);
                     } catch {
-                      // useTasks already rolled back the optimistic task
+                      // restore the user's draft text if creating the task failed
+                      setTaskText((current) => current || text);
                     } finally {
                       setIsAdding(false);
                     }
