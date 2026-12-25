@@ -1,0 +1,100 @@
+import express, { type Request, type Response } from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { getJwtSecret } from "../config/env.js";
+import { createRateLimiter } from "../middleware/rateLimit.js";
+import User from "../models/user.js";
+import {
+  type LoginResponse,
+  loginBodySchema,
+  signupBodySchema,
+} from "../types/contracts/index.js";
+
+const router = express.Router();
+
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  message: "Too many authentication attempts. Please wait a few minutes and try again.",
+});
+
+router.post("/signup", authLimiter, async (req: Request, res: Response) => {
+  try {
+    if (process.env.USER_LIMIT_ENABLED === "true") {
+      const userLimit = Number.parseInt(process.env.USER_LIMIT || "", 10);
+      if (!Number.isFinite(userLimit)) {
+        console.error("USER_LIMIT_ENABLED is true but USER_LIMIT is invalid");
+        return res.status(500).json({ message: "Server configuration error" });
+      }
+      const userCount = await User.countDocuments();
+      if (userCount >= userLimit) {
+        return res.status(403).json({
+          message: "Atrio is currently at capacity. Check back soon.",
+        });
+      }
+    }
+
+    const parsed = signupBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: parsed.error.issues[0]?.message || "Username, email, and password are required",
+      });
+    }
+
+    const { username: normalizedUsername, email: normalizedEmail, password } = parsed.data;
+
+    const existingUser = await User.findOne({
+      $or: [{ email: normalizedEmail }, { username: normalizedUsername }],
+    });
+    if (existingUser) {
+      return res.status(400).json({ message: "User already exists" });
+    }
+
+    const user = new User({
+      username: normalizedUsername,
+      email: normalizedEmail,
+      password,
+    });
+    await user.save();
+    return res.status(201).json({ message: "User created successfully" });
+  } catch (error) {
+    console.error("Error during signup:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+router.post("/login", authLimiter, async (req: Request, res: Response) => {
+  try {
+    const parsed = loginBodySchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        message: parsed.error.issues[0]?.message || "Email and password are required",
+      });
+    }
+
+    const { email: normalizedEmail, password } = parsed.data;
+    const user = await User.findOne({ email: normalizedEmail }).select("+password");
+    if (!user) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    const token = jwt.sign({ userId: String(user._id) }, getJwtSecret(), { expiresIn: "2h" });
+    const responsePayload: LoginResponse = {
+      token,
+      username: user.username,
+      userId: String(user._id),
+    };
+
+    return res.status(200).json(responsePayload);
+  } catch (error) {
+    console.error("Error during login:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+export default router;

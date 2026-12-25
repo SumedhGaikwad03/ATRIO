@@ -1,0 +1,92 @@
+import type {
+  EntityId,
+  NoteDTO,
+  PopulatedRoomDTO,
+  RoomDTO,
+  TaskDTO,
+  UserSummaryDTO,
+} from "./domain.js";
+
+export interface ApiErrorResponse {
+  message: string;
+}
+
+export interface HealthResponse {
+  status: "ok";
+}
+
+export interface JwtTokenPayload {
+  userId: EntityId;
+  iat?: number;
+  exp?: number;
+}
+
+export interface SignupRequest {
+  username: string;
+  email: string;
+  password: string;
+}
+
+export interface SignupResponse {
+  message: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  username: string;
+  userId: EntityId;
+}
+
+export interface CreateRoomRequest {
+  name: string;
+}
+
+export type CreateRoomResponse = RoomDTO;
+export type GetMyRoomsResponse = RoomDTO[];
+export type GetRoomResponse = PopulatedRoomDTO;
+
+export interface AddMemberRequest {
+  userEmail: string;
+}
+
+export interface AddMemberResponse {
+  message: string;
+  member: UserSummaryDTO;
+}
+
+export interface LeaveRoomResponse {
+  message: string;
+}
+
+export interface CreateNoteRequest {
+  title: string;
+  content: string;
+  roomId: EntityId;
+}
+
+export interface UpdateNoteRequest {
+  title?: string;
+  content?: string;
+}
+
+export type GetNotesResponse = NoteDTO[];
+export type CreateNoteResponse = NoteDTO;
+export type UpdateNoteResponse = NoteDTO;
+
+export interface CreateTaskRequest {
+  text: string;
+}
+
+export interface UpdateTaskRequest {
+  text?: string;
+  completed?: boolean;
+}
+
+export type GetTasksResponse = TaskDTO[];
+export type CreateTaskResponse = TaskDTO;
+export type UpdateTaskResponse = TaskDTO;

@@ -1,0 +1,203 @@
+import { useState, type Dispatch, type SetStateAction } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import type {
+  ClientTask,
+  EntityId,
+  PopulatedRoomDTO,
+  UpdateTaskRequest,
+} from "../../../types/contracts";
+import TaskItem from "./TaskItem";
+
+export interface TaskSidebarProps {
+  show: boolean;
+  setShowTasks: Dispatch<SetStateAction<boolean>>;
+  room: PopulatedRoomDTO | null;
+  tasks: ClientTask[];
+  createTask: (text: string) => Promise<unknown>;
+  updateTask: (taskId: EntityId, data: UpdateTaskRequest) => Promise<unknown>;
+  deleteTask: (taskId: EntityId) => Promise<unknown>;
+}
+
+function TaskSidebar({
+  show,
+  setShowTasks,
+  room,
+  tasks,
+  createTask,
+  updateTask,
+  deleteTask,
+}: TaskSidebarProps) {
+  const [taskText, setTaskText] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
+
+  const completedTasks = tasks.filter((t) => t.completed).length;
+  const totalTasks = tasks.length;
+  const taskProgress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+
+  return (
+    <AnimatePresence>
+      {show && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowTasks(false)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0,0,0,0.15)",
+              backdropFilter: "blur(2px)",
+              zIndex: 30,
+            }}
+          />
+
+          <motion.div
+            initial={{ x: -340 }}
+            animate={{ x: 0 }}
+            exit={{ x: -340 }}
+            transition={{ type: "spring", stiffness: 280, damping: 32 }}
+            className="task-sidebar"
+          >
+            <div className="sidebar-header">
+              <div className="sidebar-title-row">
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <div
+                    style={{
+                      width: "3px",
+                      height: "22px",
+                      borderRadius: "99px",
+                      background: "linear-gradient(to bottom,#fbbf24,#f97316)",
+                    }}
+                  />
+                  <span className="sidebar-title">
+                    Tasks{room?.name ? ` · ${room.name}` : ""}
+                  </span>
+                  <span className="task-count-badge">
+                    {tasks.filter((t) => !t.completed).length} left
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close tasks sidebar"
+                  className="sidebar-close"
+                  onClick={() => setShowTasks(false)}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="progress-track">
+                <div
+                  className="progress-fill"
+                  style={{ width: `${taskProgress}%` }}
+                />
+              </div>
+              <div className="progress-label">
+                <span>{completedTasks} done</span>
+                <span>{totalTasks} total</span>
+              </div>
+            </div>
+
+            <div className="task-list">
+              {[
+                ...tasks.filter((t) => !t.completed),
+                ...tasks.filter((t) => t.completed),
+              ].map((task) => (
+                <TaskItem
+                  key={task._id}
+                  task={task}
+                  onToggle={updateTask}
+                  onDelete={deleteTask}
+                />
+              ))}
+
+              {tasks.length === 0 && (
+                <div
+                  style={{
+                    textAlign: "center",
+                    padding: "40px 0",
+                    color: "#d4c5b0",
+                  }}
+                >
+                  <svg
+                    width="32"
+                    height="32"
+                    viewBox="0 0 32 32"
+                    fill="none"
+                    style={{ margin: "0 auto 10px" }}
+                  >
+                    <rect
+                      x="6"
+                      y="4"
+                      width="20"
+                      height="24"
+                      rx="4"
+                      stroke="#fde68a"
+                      strokeWidth="1.5"
+                    />
+                    <path
+                      d="M11 12h10M11 16h7M11 20h5"
+                      stroke="#fde68a"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                    />
+                    <circle
+                      cx="23"
+                      cy="23"
+                      r="5"
+                      fill="#fef3c7"
+                      stroke="#fbbf24"
+                      strokeWidth="1.5"
+                    />
+                    <path
+                      d="M21 23l1.5 1.5L25 21"
+                      stroke="#f97316"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <p style={{ fontSize: "12px" }}>No tasks yet</p>
+                </div>
+              )}
+            </div>
+
+            <div
+              style={{
+                padding: "12px 14px 18px",
+                borderTop: "1px solid rgba(253,230,138,0.4)",
+              }}
+            >
+              <input
+                placeholder="Add a task and press Enter…"
+                aria-label="Add a task"
+                className="task-input"
+                value={taskText}
+                onChange={(e) => setTaskText(e.target.value)}
+                onKeyDown={async (e) => {
+                  if (e.key === "Enter" && taskText.trim()) {
+                    if (isAdding) return;
+                    setIsAdding(true);
+                    const text = taskText.trim();
+                    setTaskText("");
+
+                    try {
+                      await createTask(text);
+                    } catch {
+                      setTaskText((current) => current || text);
+                    } finally {
+                      setIsAdding(false);
+                    }
+                  }
+                }}
+              />
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export default TaskSidebar;

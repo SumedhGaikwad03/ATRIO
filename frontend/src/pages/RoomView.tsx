@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
+
+import ErrorToast from "../components/common/ErrorToast";
+import BetaModal from "../components/modals/BetaModal";
+import NoteEditorModal from "../features/notes/components/NoteEditorModal";
+import NotesBoard from "../features/notes/components/NotesBoard";
+import useNotes from "../features/notes/hooks/useNotes";
+import useNoteRealtime from "../features/realtime/hooks/useNoteRealtime";
+import useRoomPresence from "../features/realtime/hooks/useRoomPresence";
+import useRoomRealtime from "../features/realtime/hooks/useRoomRealtime";
+import useTaskRealtime from "../features/realtime/hooks/useTaskRealtime";
+import InviteModal from "../features/rooms/components/InviteModal";
+import RoomHeader from "../features/rooms/components/RoomHeader";
+import RoomStatusView from "../features/rooms/components/RoomStatusView";
+import useRoom from "../features/rooms/hooks/useRoom";
+import TaskSidebar from "../features/tasks/components/TaskSidebar";
+import useTasks from "../features/tasks/hooks/useTasks";
+import { getCurrentUserId } from "../utils/auth";
+import {
+  getUsername,
+  hasSeenBetaNotice,
+  markBetaNoticeSeen,
+} from "../utils/storage";
+
+import "../styles/room.css";
+
+function RoomView() {
+  const { roomId } = useParams<{ roomId: string }>();
+  const navigate = useNavigate();
+
+  const [showEditor, setShowEditor] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [showTasks, setShowTasks] = useState(false);
+  const [showBetaNotice, setShowBetaNotice] = useState(false);
+
+  const {
+    notes,
+    setNotes,
+    error: noteError,
+    clearError: clearNoteError,
+    fetchNotes,
+    createNote,
+    deleteNote,
+    saveEdit,
+  } = useNotes(roomId);
+
+  const {
+    room,
+    setRoom,
+    loading: roomLoading,
+    error: roomError,
+    fetchRoom,
+    addMember,
+  } = useRoom(roomId);
+
+  const {
+    tasks,
+    setTasks,
+    error: taskError,
+    clearError: clearTaskError,
+    fetchTasks,
+    createTask,
+    updateTask,
+    deleteTask,
+  } = useTasks(roomId);
+
+  useRoomRealtime({
+    roomId,
+    setRoom,
+    onAuthError: () => navigate("/login"),
+  });
+
+  useNoteRealtime({ setNotes });
+  useTaskRealtime({ setTasks });
+
+  const { onlineUsers, editingUsers } = useRoomPresence();
+
+  const currentUserId = getCurrentUserId();
+  const currentUsername = getUsername();
+
+  useEffect(() => {
+    if (room?.name) {
+      document.title = `${room.name} · Atrio`;
+    }
+
+    return () => {
+      document.title = "Atrio";
+    };
+  }, [room?.name]);
+
+  const handleCreateNote = async (noteTitle: string, noteContent: string) => {
+    if (!noteTitle?.trim() || !noteContent?.trim()) return;
+
+    setShowEditor(false);
+    await createNote(noteTitle, noteContent);
+  };
+
+  const handleAddMember = async (email: string) => {
+    await addMember(email);
+    setShowInvite(false);
+  };
+
+  useEffect(() => {
+    fetchNotes();
+    fetchRoom();
+    fetchTasks();
+
+    if (!hasSeenBetaNotice()) {
+      setShowBetaNotice(true);
+    }
+  }, [roomId, fetchNotes, fetchRoom, fetchTasks]);
+
+  const activeError = noteError || taskError;
+  const dismissActiveError = () => {
+    clearNoteError();
+    clearTaskError();
+  };
+
+  if (!roomId) {
+    return (
+      <RoomStatusView
+        loading={false}
+        error={{ status: 400, message: "Invalid room ID." }}
+        onRetry={() => navigate("/rooms")}
+        onBack={() => navigate("/rooms")}
+      />
+    );
+  }
+
+  if ((roomLoading || roomError) && !room) {
+    return (
+      <RoomStatusView
+        loading={roomLoading}
+        error={roomError}
+        onRetry={() => {
+          fetchRoom();
+          fetchNotes();
+          fetchTasks();
+        }}
+        onBack={() => navigate("/rooms")}
+      />
+    );
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="room-root"
+    >
+      <div className="blob blob-1" />
+      <div className="blob blob-2" />
+      <div className="blob blob-3" />
+
+      <div className="room-layout">
+        <RoomHeader
+          room={room}
+          currentUsername={currentUsername}
+          onlineUsers={onlineUsers}
+          showTasks={showTasks}
+          setShowTasks={setShowTasks}
+          setShowInvite={setShowInvite}
+          setShowBetaNotice={setShowBetaNotice}
+          navigate={navigate}
+        />
+
+        <div style={{ display: "flex", flex: 1 }}>
+          <TaskSidebar
+            show={showTasks}
+            setShowTasks={setShowTasks}
+            room={room}
+            tasks={tasks}
+            createTask={createTask}
+            updateTask={updateTask}
+            deleteTask={deleteTask}
+          />
+
+          <NotesBoard
+            notes={notes}
+            showTasks={showTasks}
+            saveEdit={saveEdit}
+            deleteNote={deleteNote}
+            roomId={roomId}
+            editingUsers={editingUsers}
+            currentUserId={currentUserId}
+            setShowEditor={setShowEditor}
+          />
+        </div>
+      </div>
+
+      <NoteEditorModal
+        show={showEditor}
+        onClose={() => setShowEditor(false)}
+        onSave={handleCreateNote}
+      />
+
+      <InviteModal
+        show={showInvite}
+        onClose={() => setShowInvite(false)}
+        onInvite={handleAddMember}
+      />
+
+      <BetaModal
+        show={showBetaNotice}
+        onClose={() => setShowBetaNotice(false)}
+        onConfirm={() => {
+          markBetaNoticeSeen();
+          setShowBetaNotice(false);
+        }}
+      />
+
+      <ErrorToast message={activeError} onDismiss={dismissActiveError} />
+    </motion.div>
+  );
+}
+
+export default RoomView;

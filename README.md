@@ -22,29 +22,31 @@ Atrio is a real-time collaborative workspace organized into multi-user rooms whe
 ## Architecture
 
 ```
-Client (React SPA) ⇄ REST API (Express 5) ⇄ MongoDB (Mongoose 8)
+Client (React 18 + Vite + TS) ⇄ REST API (Express 5 + TS + Zod) ⇄ MongoDB (Mongoose 8)
        ⇅
-Socket.io 4 (room broadcasts, multi-tab presence & note editing locks)
+Socket.io 4 (typed event maps, multi-tab presence & note editing locks)
 ```
 
-- **Frontend (`frontend/`)** — Feature-sliced React 18 architecture isolating domain logic under `features/` (`auth`, `rooms`, `notes`, `tasks`, `realtime`), thin route-split screen coordinators under `pages/`, shared transport (`utils/api.js`) and storage (`utils/storage.js`) helpers, and colocated Jest tests (`14` suites, `54` tests).
-- **Backend (`backend/`)** — Express 5 REST API with centralized room-membership guards (`assertRoomMember`), Mongoose schema indexes and cascade cleanup hooks, a shared HTTP/Socket.io CORS configuration, and graceful shutdown handling.
-- **Real-time layer (`backend/socket.js` & `realtime/presenceStore.js`)** — Socket.io rooms scoped by verified membership (`join_room`), tracking active user connections across multiple browser tabs via reference-counted presence maps.
+- **Frontend (`frontend/`)** — Feature-sliced React 18 + TypeScript architecture built with Vite 6, isolating domain logic under `src/features/` (`auth`, `rooms`, `notes`, `tasks`, `realtime`), route-split screen coordinators under `src/pages/`, shared transport (`utils/api.ts`), error (`utils/error.ts`), and storage (`utils/storage.ts`) helpers, and colocated Jest tests (`15` suites, `57` tests).
+- **Backend (`backend/`)** — Express 5 TypeScript API compiling to native ESM (`dist/`), with Zod runtime request/socket validation, centralized room-membership guards (`assertRoomMember`), Mongoose schema indexes and cascade cleanup hooks, a shared HTTP/Socket.io CORS configuration, and Jest tests (`2` suites, `8` tests).
+- **Shared contracts (`shared/contracts/`)** — Reusable TypeScript DTOs, Socket.io client/server event maps, forward-compatible multiplayer collaboration types, and Zod schemas mirrored cleanly into `frontend/src/types/contracts/` and `backend/src/types/contracts/` and verified via `scripts/sync-contracts.mjs --check`.
+- **Real-time layer (`backend/src/socket.ts` & `realtime/presenceStore.ts`)** — Strictly typed Socket.io rooms scoped by verified membership (`join_room`), tracking active connections per user across multiple tabs via reference-counted presence maps.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, React Router v7, Tailwind CSS, Framer Motion, Axios |
-| Backend | Node.js (ESM), Express 5 |
+| Frontend | React 18, TypeScript 5, Vite 6, React Router v7, Tailwind CSS, Framer Motion, Axios |
+| Backend | Node.js (ESM), Express 5, TypeScript 5 |
 | Database | MongoDB, Mongoose 8 |
-| Real-time | Socket.io 4 |
-| Auth & Security | JWT (`jsonwebtoken`, `jwt-decode`), `bcryptjs`, IP auth rate limiter |
-| Testing | Jest (unit, hook, and service-contract suites in `frontend/`) |
+| Real-time | Socket.io 4 (typed event maps & session data) |
+| Validation & Auth | Zod, JWT (`jsonwebtoken`, `jwt-decode`), `bcryptjs`, IP auth rate limiter |
+| Testing | Jest (`15` suites / `57` tests in `frontend/`, `2` suites / `8` tests in `backend/`) |
 
 ## Engineering notes
 
-- **Separated persistence & broadcast channels** — REST endpoints own database writes, validation, and authorization; Socket.io broadcasts state changes only after persistence succeeds, keeping client reconciliation and error rollback predictable.
+- **Separated persistence & broadcast channels** — REST endpoints own database writes, validation, and authorization; Socket.io broadcasts typed DTOs only after persistence succeeds, keeping client reconciliation and error rollback predictable.
+- **DTO & schema separation** — Database document types (`IUser`, `IRoom`, `INote`, `ITask`) stay inside backend persistence/mappers (`backend/src/mappers/dto.ts`), while API endpoints and Socket.io events exchange serialized wire DTOs and shared Zod validation contracts.
 - **Item-level optimistic reconciliation** — Rather than restoring stale whole-array snapshots when an API request fails, optimistic create/update/delete handlers roll back only the affected item while preserving concurrent updates arriving over Socket.io.
 - **Multi-tab presence deduplication** — `presenceStore` tracks reference-counted active sockets per `(roomId, userId)`, preventing premature offline flickers when a user closes one tab while remaining open in another, and cleans up stale note edit locks on disconnect.
 - **Unified HTTP + WebSocket auth revocation** — Both REST middleware and the Socket.io handshake middleware validate `passwordChangedAt` timestamps against JWT `iat` claims, and room mutations/joins enforce membership through a single `assertRoomMember` guard.
@@ -54,31 +56,47 @@ Socket.io 4 (room broadcasts, multi-tab presence & note editing locks)
 
 ```
 ATRIO/
+├── shared/contracts/                  # Canonical shared DTOs, Socket event maps & Zod schemas
+├── scripts/sync-contracts.mjs         # Contract sync & parity checker (--check)
 ├── backend/
-│   ├── config/cors.js             # Shared Express & Socket.io CORS allowlist
-│   ├── middleware/
-│   │   ├── auth.js                # Bearer JWT + passwordChangedAt check
-│   │   └── rateLimit.js           # IP-based auth rate limiter
-│   ├── models/                    # Mongoose schemas, indexes & cascade hooks
-│   ├── realtime/presenceStore.js  # Multi-tab room presence registry
-│   ├── routes/                    # auth, rooms, notes, and tasks API routers
-│   ├── utils/verifyRoomMember.js  # Centralized room membership guard
-│   ├── server.js                  # Express 5 + HTTP/Socket bootstrap
-│   └── socket.js                  # Socket.io auth, rooms, presence & edit locks
+│   ├── jest.config.cjs                # Backend ts-jest configuration
+│   ├── tsconfig.json                  # Strict NodeNext TypeScript build config (-> dist/)
+│   └── src/
+│       ├── config/                    # Env loader & shared Express/Socket CORS allowlist
+│       ├── mappers/dto.ts             # Mongoose -> API DTO serialization helpers
+│       ├── middleware/                # Bearer JWT + passwordChangedAt check & rate limiter
+│       ├── models/                    # Typed Mongoose schemas, indexes & cascade hooks
+│       ├── realtime/presenceStore.ts  # Multi-tab room presence registry
+│       ├── routes/                    # auth, rooms, notes, and tasks API routers
+│       ├── types/                     # Express Request augmentation & synced contracts
+│       ├── utils/verifyRoomMember.ts  # Centralized room membership guard
+│       ├── __tests__/                 # Backend Jest unit & Express integration tests
+│       ├── server.ts                  # Express 5 + HTTP/Socket bootstrap
+│       └── socket.ts                  # Typed Socket.io auth, rooms, presence & locks
 └── frontend/
-    ├── public/sw.js               # PWA service worker
+    ├── index.html                     # Vite HTML entry point
+    ├── vite.config.ts                 # Vite 6 config with /api & /socket.io dev proxy
+    ├── vercel.json                    # Production SPA routing fallback rewrites
+    ├── jest.config.cjs                # Standalone Jest + jsdom + Babel TS/Vite env config
+    ├── public/sw.js                   # PWA service worker
     └── src/
-        ├── features/              # Domain modules (auth, rooms, notes, tasks, realtime) + Jest tests
-        ├── pages/                 # Route-split pages (Login, Signup, Rooms, RoomView)
-        ├── components/            # Shared UI (ErrorToast, ModalShell, PrivateRoute, BetaModal)
-        ├── styles/                # Route & modal stylesheets
-        ├── utils/                 # Transport (api.js), JWT (auth.js), storage (storage.js)
-        ├── sockets.js             # Socket.io client singleton
-        ├── App.jsx                # Route definitions & Suspense boundary
-        └── index.js               # App entry point & service worker registration
+        ├── features/                  # Feature modules (auth, rooms, notes, tasks, realtime) + tests
+        ├── pages/                     # Route-split pages (Login, Signup, Rooms, RoomView)
+        ├── components/                # Shared UI (ErrorToast, ModalShell, PrivateRoute, BetaModal)
+        ├── styles/                    # Route & modal stylesheets
+        ├── types/contracts/           # Synced shared TypeScript contracts & Zod schemas
+        ├── utils/                     # API transport, JWT auth, error extraction & storage
+        ├── sockets.ts                 # Typed Socket.io client singleton
+        ├── App.tsx                    # Route definitions & Suspense boundary
+        └── index.tsx                  # App entry point & service worker registration
 ```
 
 ## Local Development & Testing
+
+Verify shared contracts from the repository root with:
+```bash
+node scripts/sync-contracts.mjs --check
+```
 
 ### Backend
 Configure the required environment variables in `backend/.env` (database URI, JWT secret, and optional server port or `USER_LIMIT`), then run:
@@ -86,16 +104,23 @@ Configure the required environment variables in `backend/.env` (database URI, JW
 ```bash
 cd backend
 npm install
-node server.js
+npm run dev                      # Watch mode via tsx
+npm run typecheck                # Strict TypeScript check
+npm run build                    # Compile ESM build to dist/
+npm test                         # Run backend Jest suites
+npm start                        # Start compiled dist/server.js
 ```
 
 ### Frontend
+Configure `VITE_API_URL` in `frontend/.env.development` / deployment settings (or rely on the built-in `/api` and `/socket.io` Vite dev proxy), then run:
+
 ```bash
 cd frontend
 npm install
-npm start                        # Start local dev server
-npm test -- --watchAll=false     # Run Jest unit/contract test suite
-npm run build                    # Build production bundle
+npm run dev                      # Start Vite dev server on http://localhost:5173
+npm test -- --watchAll=false     # Run frontend Jest suites
+npm run typecheck                # Strict TypeScript check
+npm run build                    # Typecheck + build Vite bundle to dist/
 ```
 
 ---
