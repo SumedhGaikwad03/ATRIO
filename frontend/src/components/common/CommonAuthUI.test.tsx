@@ -1,5 +1,5 @@
 import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import ErrorToast from "./ErrorToast";
 import ModalShell from "./ModalShell";
 import PrivateRoute from "./PrivateRoute";
@@ -12,17 +12,19 @@ jest.mock("../../utils/auth", () => ({
 jest.mock(
   "react-router-dom",
   () => ({
-    Navigate: ({ to }) => <div data-testid="redirect" data-to={to} />,
+    Navigate: ({ to }: { to: string }) => <div data-testid="redirect" data-to={to} />,
   }),
   { virtual: true }
 );
 
+const mockedIsTokenValid = jest.mocked(isTokenValid);
+
 describe("components/common - PrivateRoute and ErrorToast", () => {
-  let container;
-  let root;
+  let container: HTMLDivElement;
+  let root: Root;
 
   beforeAll(() => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   });
 
   beforeEach(() => {
@@ -40,7 +42,7 @@ describe("components/common - PrivateRoute and ErrorToast", () => {
   });
 
   test("PrivateRoute redirects to /login when token is expired or invalid", () => {
-    isTokenValid.mockReturnValue(false);
+    mockedIsTokenValid.mockReturnValue(false);
 
     act(() => {
       root.render(
@@ -52,12 +54,12 @@ describe("components/common - PrivateRoute and ErrorToast", () => {
 
     const redirect = container.querySelector('[data-testid="redirect"]');
     expect(redirect).not.toBeNull();
-    expect(redirect.getAttribute("data-to")).toBe("/login");
+    expect(redirect?.getAttribute("data-to")).toBe("/login");
     expect(container.textContent).not.toContain("Protected Content");
   });
 
   test("PrivateRoute renders children when token is valid", () => {
-    isTokenValid.mockReturnValue(true);
+    mockedIsTokenValid.mockReturnValue(true);
 
     act(() => {
       root.render(
@@ -79,11 +81,13 @@ describe("components/common - PrivateRoute and ErrorToast", () => {
 
     const alertEl = container.querySelector('[role="alert"]');
     expect(alertEl).not.toBeNull();
-    expect(alertEl.textContent).toContain("Failed to save");
+    expect(alertEl?.textContent).toContain("Failed to save");
 
-    const closeBtn = container.querySelector('button[aria-label="Dismiss notification"]');
+    const closeBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Dismiss notification"]'
+    );
     act(() => {
-      closeBtn.click();
+      closeBtn?.click();
     });
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
@@ -100,15 +104,15 @@ describe("components/common - PrivateRoute and ErrorToast", () => {
       );
     });
 
-    const inner = container.querySelector('[data-testid="inner"]');
+    const inner = container.querySelector<HTMLDivElement>('[data-testid="inner"]');
     act(() => {
-      inner.click();
+      inner?.click();
     });
     expect(onClose).not.toHaveBeenCalled();
 
-    const backdrop = container.querySelector('[role="dialog"]');
+    const backdrop = container.querySelector<HTMLDivElement>('[role="dialog"]');
     act(() => {
-      backdrop.click();
+      backdrop?.click();
     });
     expect(onClose).toHaveBeenCalledTimes(1);
 

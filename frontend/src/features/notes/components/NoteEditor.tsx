@@ -1,13 +1,20 @@
-import React from "react";
+import type { Dispatch, SetStateAction } from "react";
 
-function NoteEditor({ title, content, setTitle, setContent }) {
+export interface NoteEditorProps {
+  title: string;
+  content: string;
+  setTitle: Dispatch<SetStateAction<string>>;
+  setContent: Dispatch<SetStateAction<string>>;
+}
+
+function NoteEditor({ title, content, setTitle, setContent }: NoteEditorProps) {
   return (
     <div className="flex-1 flex flex-col h-full px-6 py-5">
       <style>{`
         .note-title-input {
           width: 100%; border: none; outline: none; background: transparent;
           font-size: 22px; font-weight: 700; color: #1c1917;
-            font-family: 'DM Sans', sans-serif;
+          font-family: 'DM Sans', sans-serif;
           padding-bottom: 10px;
           border-bottom: 2px solid #fde68a;
           transition: border-color 0.2s;
@@ -39,7 +46,6 @@ function NoteEditor({ title, content, setTitle, setContent }) {
         className="note-content-input"
       />
 
-      {/* Character hint */}
       <div className="flex justify-end mt-2">
         <span className="text-xs text-amber-300">{content.length} chars</span>
       </div>

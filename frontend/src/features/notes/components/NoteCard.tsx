@@ -1,22 +1,30 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import type { ClientNote, EntityId } from "../../../types/contracts";
 import useNoteEditingRealtime from "../../realtime/hooks/useNoteEditingRealtime";
 import { getNoteRotation } from "../utils/layout";
+
+export interface NoteCardProps {
+  note: ClientNote;
+  saveEdit: (id: EntityId, title: string, content: string) => Promise<void> | void;
+  deleteNote: (id: EntityId) => Promise<void> | void;
+  roomId: EntityId;
+  isBeingEditedByOther: boolean;
+}
 
 function NoteCard({
   note,
   saveEdit,
   deleteNote,
   roomId,
-  isBeingEditedByOther
-}) {
+  isBeingEditedByOther,
+}: NoteCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
 
   const { startEditing, stopEditing } = useNoteEditingRealtime({ roomId });
 
-  // keep latest edit state in refs so navigating away mid-edit clears the peer lock on unmount
   const isEditingRef = useRef(isEditing);
   const noteIdRef = useRef(note._id);
   const stopEditingRef = useRef(stopEditing);
@@ -33,7 +41,6 @@ function NoteCard({
   }, []);
 
   const handleStartEdit = () => {
-    // avoid editing an optimistic card before the server assigns its real MongoDB id
     if (note.isOptimistic) return;
     setIsEditing(true);
     setEditTitle(note.title);
@@ -80,10 +87,8 @@ function NoteCard({
       `}
       style={{ rotate: `${getNoteRotation(note._id)}deg` }}
     >
-      {/* Tape strip */}
-      <div className="absolute -top-3 left-6 w-10 h-4 bg-gray-300 rounded-sm shadow-md rotate-3"></div>
+      <div className="absolute -top-3 left-6 w-10 h-4 bg-gray-300 rounded-sm shadow-md rotate-3" />
 
-      {/* Editing indicator */}
       {isBeingEditedByOther && (
         <motion.div
           initial={{ opacity: 0, y: -5 }}

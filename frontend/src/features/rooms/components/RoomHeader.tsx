@@ -1,4 +1,18 @@
+import type { Dispatch, SetStateAction } from "react";
+import type { NavigateFunction } from "react-router-dom";
 import { motion } from "framer-motion";
+import type { EntityId, PopulatedRoomDTO } from "../../../types/contracts";
+
+export interface RoomHeaderProps {
+  room: PopulatedRoomDTO | null;
+  currentUsername: string | null;
+  onlineUsers: EntityId[];
+  showTasks: boolean;
+  setShowTasks: Dispatch<SetStateAction<boolean>>;
+  setShowInvite: Dispatch<SetStateAction<boolean>>;
+  setShowBetaNotice: Dispatch<SetStateAction<boolean>>;
+  navigate: NavigateFunction;
+}
 
 function RoomHeader({
   room,
@@ -9,14 +23,14 @@ function RoomHeader({
   setShowInvite,
   setShowBetaNotice,
   navigate,
-}) {
-  const getInitials = (name) => (name ? name.slice(0, 2).toUpperCase() : "?");
+}: RoomHeaderProps) {
+  const getInitials = (name: string | null): string =>
+    name ? name.slice(0, 2).toUpperCase() : "?";
 
   return (
     <div className="room-header">
       <div className="header-shimmer" />
       <div className="header-inner">
-        {/* ── LEFT ── */}
         <div className="header-left">
           <div className="logo-mark">
             <span>A</span>
@@ -36,7 +50,11 @@ function RoomHeader({
 
           <div className="vdivider" />
 
-          <button type="button" className="back-btn" onClick={() => navigate("/rooms")}>
+          <button
+            type="button"
+            className="back-btn"
+            onClick={() => navigate("/rooms")}
+          >
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none">
               <path
                 d="M10 3L5 8l5 5"
@@ -54,7 +72,6 @@ function RoomHeader({
           <div className="room-name-badge">{room?.name || "Loading…"}</div>
         </div>
 
-        {/* ── CENTER — members ── */}
         <div className="header-center">
           <div className="members-row">
             {room?.members?.map((member) => {
@@ -76,7 +93,6 @@ function RoomHeader({
           </div>
         </div>
 
-        {/* ── RIGHT ── */}
         <div className="header-right">
           <div className="user-avatar-sm">{getInitials(currentUsername)}</div>
 

@@ -1,13 +1,24 @@
-// dashboard top bar extracted from Rooms.jsx to keep the page focused on state coordination
-function RoomsHeader({ username, roomCount, onNewRoom, onLogout }) {
-  const getGreeting = () => {
+export interface RoomsHeaderProps {
+  username: string;
+  roomCount: number;
+  onNewRoom: () => void;
+  onLogout: () => void;
+}
+
+function RoomsHeader({
+  username,
+  roomCount,
+  onNewRoom,
+  onLogout,
+}: RoomsHeaderProps) {
+  const getGreeting = (): string => {
     const h = new Date().getHours();
     if (h < 12) return "Good morning";
     if (h < 17) return "Good afternoon";
     return "Good evening";
   };
 
-  const getInitials = (name) => {
+  const getInitials = (name: string): string => {
     if (!name) return "?";
     return name.slice(0, 2).toUpperCase();
   };
@@ -16,11 +27,21 @@ function RoomsHeader({ username, roomCount, onNewRoom, onLogout }) {
     <header className="rooms-header">
       <div className="header-shine" />
       <div className="header-inner">
-        {/* Left: logo + user */}
         <div className="header-left">
-          <div className="logo-mark"><span>A</span></div>
-          <div className="logo-name">Atri<em>o</em></div>
-          <div style={{ width: "1px", height: "32px", background: "rgba(228,228,231,0.7)", margin: "0 4px" }} />
+          <div className="logo-mark">
+            <span>A</span>
+          </div>
+          <div className="logo-name">
+            Atri<em>o</em>
+          </div>
+          <div
+            style={{
+              width: "1px",
+              height: "32px",
+              background: "rgba(228,228,231,0.7)",
+              margin: "0 4px",
+            }}
+          />
           <div className="user-block">
             <div className="user-avatar">{getInitials(username)}</div>
             <div className="user-text">
@@ -30,7 +51,6 @@ function RoomsHeader({ username, roomCount, onNewRoom, onLogout }) {
           </div>
         </div>
 
-        {/* Center: stats */}
         <div className="header-center">
           <div className="stat">
             <span className="stat-value">{roomCount}</span>
@@ -38,7 +58,10 @@ function RoomsHeader({ username, roomCount, onNewRoom, onLogout }) {
           </div>
           <div className="stat-divider" />
           <div className="stat">
-            <span className="stat-value" style={{ fontSize: "13px", display: "flex", alignItems: "center" }}>
+            <span
+              className="stat-value"
+              style={{ fontSize: "13px", display: "flex", alignItems: "center" }}
+            >
               <span className="status-dot" />
               <span className="status-text">Active</span>
             </span>
@@ -46,14 +69,25 @@ function RoomsHeader({ username, roomCount, onNewRoom, onLogout }) {
           </div>
         </div>
 
-        {/* Right: actions */}
         <div className="header-right">
           <button type="button" className="btn-primary" onClick={onNewRoom}>
             <span style={{ fontSize: "16px", lineHeight: 1 }}>+</span> New Room
           </button>
           <button type="button" className="btn-logout" onClick={onLogout}>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M10 11l3-3-3-3M13 8H6" stroke="#dc2626" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M6 2H3a1 1 0 00-1 1v10a1 1 0 001 1h3M10 11l3-3-3-3M13 8H6"
+                stroke="#dc2626"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </svg>
             Logout
           </button>

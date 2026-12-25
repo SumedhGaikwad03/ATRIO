@@ -1,6 +1,22 @@
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import type {
+  ClientTask,
+  EntityId,
+  PopulatedRoomDTO,
+  UpdateTaskRequest,
+} from "../../../types/contracts";
 import TaskItem from "./TaskItem";
+
+export interface TaskSidebarProps {
+  show: boolean;
+  setShowTasks: Dispatch<SetStateAction<boolean>>;
+  room: PopulatedRoomDTO | null;
+  tasks: ClientTask[];
+  createTask: (text: string) => Promise<unknown>;
+  updateTask: (taskId: EntityId, data: UpdateTaskRequest) => Promise<unknown>;
+  deleteTask: (taskId: EntityId) => Promise<unknown>;
+}
 
 function TaskSidebar({
   show,
@@ -10,25 +26,23 @@ function TaskSidebar({
   createTask,
   updateTask,
   deleteTask,
-}) {
+}: TaskSidebarProps) {
   const [taskText, setTaskText] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
   const completedTasks = tasks.filter((t) => t.completed).length;
   const totalTasks = tasks.length;
-  const taskProgress =
-    totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+  const taskProgress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
   return (
     <AnimatePresence>
       {show && (
         <>
-          {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setShowTasks(false)} // clicking outside the drawer closes it
+            onClick={() => setShowTasks(false)}
             style={{
               position: "fixed",
               inset: 0,
@@ -38,7 +52,6 @@ function TaskSidebar({
             }}
           />
 
-          {/* Sidebar */}
           <motion.div
             initial={{ x: -340 }}
             animate={{ x: 0 }}
@@ -46,7 +59,6 @@ function TaskSidebar({
             transition={{ type: "spring", stiffness: 280, damping: 32 }}
             className="task-sidebar"
           >
-            {/* Header */}
             <div className="sidebar-header">
               <div className="sidebar-title-row">
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -75,7 +87,6 @@ function TaskSidebar({
                 </button>
               </div>
 
-              {/* Progress bar */}
               <div className="progress-track">
                 <div
                   className="progress-fill"
@@ -88,7 +99,6 @@ function TaskSidebar({
               </div>
             </div>
 
-            {/* Task list */}
             <div className="task-list">
               {[
                 ...tasks.filter((t) => !t.completed),
@@ -153,7 +163,6 @@ function TaskSidebar({
               )}
             </div>
 
-            {/* Add task */}
             <div
               style={{
                 padding: "12px 14px 18px",
@@ -176,7 +185,6 @@ function TaskSidebar({
                     try {
                       await createTask(text);
                     } catch {
-                      // restore the user's draft text if creating the task failed
                       setTaskText((current) => current || text);
                     } finally {
                       setIsAdding(false);

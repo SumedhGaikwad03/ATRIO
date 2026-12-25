@@ -1,7 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import "../../styles/modal.css";
 
-// shared modal chrome so backdrop click, Escape dismissal, and card styles stay consistent in one place
+export interface ModalShellProps {
+  show: boolean;
+  onClose?: () => void;
+  stripe?: "warm" | "danger";
+  maxWidthClass?: string;
+  cardClassName?: string;
+  cardStyle?: CSSProperties;
+  ariaLabel?: string;
+  children: ReactNode;
+}
+
+// Shared modal chrome keeping backdrop click, Escape dismissal, and card styles consistent.
 function ModalShell({
   show,
   onClose,
@@ -11,11 +22,11 @@ function ModalShell({
   cardStyle,
   ariaLabel,
   children,
-}) {
+}: ModalShellProps) {
   useEffect(() => {
     if (!show || !onClose) return;
 
-    const handleKeyDown = (e) => {
+    const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onClose();
       }

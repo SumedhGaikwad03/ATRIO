@@ -1,7 +1,13 @@
 import { AnimatePresence, motion } from "framer-motion";
 import "../../styles/modal.css";
 
-function BetaModal({ show, onClose, onConfirm }) {
+export interface BetaModalProps {
+  show: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+function BetaModal({ show, onClose, onConfirm }: BetaModalProps) {
   return (
     <AnimatePresence>
       {show && (
@@ -20,13 +26,15 @@ function BetaModal({ show, onClose, onConfirm }) {
             className="atrio-beta-card"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Shimmer stripe (from shared modal.css) */}
             <div className="atrio-modal-stripe-warm" />
 
             <div className="p-8">
               <div className="flex items-start justify-between mb-5">
                 <div>
-                  <h2 style={{ fontFamily: "'Playfair Display',serif" }} className="text-[22px] font-bold text-amber-800 mb-1">
+                  <h2
+                    style={{ fontFamily: "'Playfair Display',serif" }}
+                    className="text-[22px] font-bold text-amber-800 mb-1"
+                  >
                     Welcome to Atrio
                   </h2>
                   <p className="text-[10px] text-orange-500 font-semibold uppercase tracking-widest">
@@ -53,13 +61,15 @@ function BetaModal({ show, onClose, onConfirm }) {
                 that insight helps shape the product.
               </p>
 
-              {/* Contact box */}
               <div className="p-4 rounded-[14px] bg-[#fef9e7] border border-[#fde68a] mb-5">
                 <p className="text-[11px] font-bold text-amber-800 mb-2.5 uppercase tracking-wider">
                   Feedback &amp; suggestions
                 </p>
                 <div className="flex flex-col gap-2">
-                  <a href="mailto:SumedhGaikwad.dev@gmail.com" className="atrio-beta-link">
+                  <a
+                    href="mailto:SumedhGaikwad.dev@gmail.com"
+                    className="atrio-beta-link"
+                  >
                     ✉ SumedhGaikwad.dev@gmail.com
                   </a>
                   <a

@@ -1,7 +1,14 @@
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
 import ModalShell from "../../../components/common/ModalShell";
+import { extractApiErrorMessage } from "../../../utils/error";
 
-function InviteModal({ show, onClose, onInvite }) {
+export interface InviteModalProps {
+  show: boolean;
+  onClose: () => void;
+  onInvite: (email: string) => Promise<void>;
+}
+
+function InviteModal({ show, onClose, onInvite }: InviteModalProps) {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteError, setInviteError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -12,7 +19,7 @@ function InviteModal({ show, onClose, onInvite }) {
     onClose();
   };
 
-  const handleInvite = async (e) => {
+  const handleInvite = async (e?: FormEvent<HTMLFormElement>) => {
     e?.preventDefault();
     if (!inviteEmail.trim() || submitting) return;
 
@@ -23,10 +30,7 @@ function InviteModal({ show, onClose, onInvite }) {
       setInviteEmail("");
       setInviteError("");
     } catch (err) {
-      setInviteError(
-        err.response?.data?.message ||
-        "Something went wrong."
-      );
+      setInviteError(extractApiErrorMessage(err, "Something went wrong."));
     } finally {
       setSubmitting(false);
     }
@@ -35,13 +39,17 @@ function InviteModal({ show, onClose, onInvite }) {
   return (
     <ModalShell show={show} onClose={handleClose} ariaLabel="Invite Someone">
       <div className="p-7">
-        {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 style={{ fontFamily: "'Playfair Display', serif" }} className="text-xl font-bold text-amber-800">
+            <h2
+              style={{ fontFamily: "'Playfair Display', serif" }}
+              className="text-xl font-bold text-amber-800"
+            >
               Invite Someone
             </h2>
-            <p className="text-xs text-amber-500 mt-0.5">They'll get access to this room instantly</p>
+            <p className="text-xs text-amber-500 mt-0.5">
+              They'll get access to this room instantly
+            </p>
           </div>
           <button
             type="button"
@@ -54,9 +62,11 @@ function InviteModal({ show, onClose, onInvite }) {
         </div>
 
         <form onSubmit={handleInvite}>
-          {/* Input */}
           <div className="mb-4">
-            <label htmlFor="invite-email" className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2 block">
+            <label
+              htmlFor="invite-email"
+              className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2 block"
+            >
               Email address
             </label>
             <input
@@ -73,15 +83,19 @@ function InviteModal({ show, onClose, onInvite }) {
             />
           </div>
 
-          {/* Error */}
           {inviteError && (
-            <div role="alert" className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm text-red-600 font-medium mb-4"
-              style={{ background: "rgba(254,226,226,0.75)", border: "1px solid rgba(252,165,165,0.4)" }}>
+            <div
+              role="alert"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm text-red-600 font-medium mb-4"
+              style={{
+                background: "rgba(254,226,226,0.75)",
+                border: "1px solid rgba(252,165,165,0.4)",
+              }}
+            >
               <span aria-hidden="true">⚠</span> {inviteError}
             </div>
           )}
 
-          {/* Actions */}
           <div className="flex gap-2 mt-2">
             <button
               type="button"
@@ -95,7 +109,12 @@ function InviteModal({ show, onClose, onInvite }) {
               type="submit"
               disabled={!inviteEmail.trim() || submitting}
               className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-              style={{ background: "linear-gradient(135deg,#f97316,#ea580c)", boxShadow: inviteEmail.trim() ? "0 4px 14px rgba(234,88,12,0.3)" : "none" }}
+              style={{
+                background: "linear-gradient(135deg,#f97316,#ea580c)",
+                boxShadow: inviteEmail.trim()
+                  ? "0 4px 14px rgba(234,88,12,0.3)"
+                  : "none",
+              }}
             >
               {submitting ? "Sending…" : "Send Invite →"}
             </button>

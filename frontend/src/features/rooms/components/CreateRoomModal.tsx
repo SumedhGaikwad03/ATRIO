@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import ModalShell from "../../../components/common/ModalShell";
 
-function CreateRoomModal({ show, onClose, onCreate }) {
+export interface CreateRoomModalProps {
+  show: boolean;
+  onClose: () => void;
+  onCreate: (name: string) => Promise<boolean> | boolean;
+}
+
+function CreateRoomModal({ show, onClose, onCreate }: CreateRoomModalProps) {
   const [roomName, setRoomName] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!roomName.trim() || loading) return;
     setLoading(true);
@@ -22,13 +28,17 @@ function CreateRoomModal({ show, onClose, onCreate }) {
   return (
     <ModalShell show={show} onClose={onClose} ariaLabel="Create a Room">
       <div className="p-7">
-        {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 style={{ fontFamily: "'Playfair Display', serif" }} className="text-xl font-bold text-amber-800">
+            <h2
+              style={{ fontFamily: "'Playfair Display', serif" }}
+              className="text-xl font-bold text-amber-800"
+            >
               Create a Room
             </h2>
-            <p className="text-xs text-amber-500 mt-0.5">Give your workspace a name</p>
+            <p className="text-xs text-amber-500 mt-0.5">
+              Give your workspace a name
+            </p>
           </div>
           <button
             type="button"
@@ -42,7 +52,10 @@ function CreateRoomModal({ show, onClose, onCreate }) {
 
         <form onSubmit={handleSubmit}>
           <div className="mb-2">
-            <label htmlFor="create-room-name" className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2 block">
+            <label
+              htmlFor="create-room-name"
+              className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2 block"
+            >
               Room name
             </label>
             <input
@@ -56,7 +69,6 @@ function CreateRoomModal({ show, onClose, onCreate }) {
             />
           </div>
 
-          {/* Actions */}
           <div className="flex gap-2 mt-5">
             <button
               type="button"
@@ -70,9 +82,21 @@ function CreateRoomModal({ show, onClose, onCreate }) {
               type="submit"
               disabled={loading || !roomName.trim()}
               className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-              style={{ background: "linear-gradient(135deg,#f97316,#ea580c)", boxShadow: roomName.trim() ? "0 4px 14px rgba(234,88,12,0.3)" : "none" }}
+              style={{
+                background: "linear-gradient(135deg,#f97316,#ea580c)",
+                boxShadow: roomName.trim()
+                  ? "0 4px 14px rgba(234,88,12,0.3)"
+                  : "none",
+              }}
             >
-              {loading ? <><span className="atrio-modal-spinner" />Creating…</> : "Create Room →"}
+              {loading ? (
+                <>
+                  <span className="atrio-modal-spinner" />
+                  Creating…
+                </>
+              ) : (
+                "Create Room →"
+              )}
             </button>
           </div>
         </form>

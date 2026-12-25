@@ -1,7 +1,12 @@
 import { useEffect } from "react";
 
-// lightweight floating toast for surfacing API and rollback errors without adding external libraries
-function ErrorToast({ message, onDismiss }) {
+export interface ErrorToastProps {
+  message: string | null;
+  onDismiss?: () => void;
+}
+
+// Lightweight floating toast for surfacing API and rollback errors without external libraries.
+function ErrorToast({ message, onDismiss }: ErrorToastProps) {
   useEffect(() => {
     if (!message || !onDismiss) return;
 

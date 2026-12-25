@@ -1,10 +1,14 @@
-// individual checklist item rendered inside TaskSidebar
-function TaskItem({ task, onToggle, onDelete }) {
+import type { ClientTask, EntityId, UpdateTaskRequest } from "../../../types/contracts";
+
+export interface TaskItemProps {
+  task: ClientTask;
+  onToggle: (taskId: EntityId, data: UpdateTaskRequest) => Promise<unknown>;
+  onDelete: (taskId: EntityId) => Promise<unknown>;
+}
+
+function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
   return (
-    <div
-      className="task-card"
-      style={{ opacity: task.completed ? 0.6 : 1 }}
-    >
+    <div className="task-card" style={{ opacity: task.completed ? 0.6 : 1 }}>
       <input
         type="checkbox"
         checked={task.completed}

@@ -1,8 +1,14 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import ModalShell from "../../../components/common/ModalShell";
 import NoteEditor from "./NoteEditor";
 
-function NoteEditorModal({ show, onClose, onSave }) {
+export interface NoteEditorModalProps {
+  show: boolean;
+  onClose: () => void;
+  onSave: (title: string, content: string) => Promise<void> | void;
+}
+
+function NoteEditorModal({ show, onClose, onSave }: NoteEditorModalProps) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
 
@@ -30,15 +36,21 @@ function NoteEditorModal({ show, onClose, onSave }) {
       cardStyle={{ height: "520px" }}
       ariaLabel="New Note"
     >
-      {/* Modal top bar */}
-      <div className="flex items-center justify-between px-6 py-4 border-b"
-        style={{ borderColor: "rgba(253,230,138,0.4)", flexShrink: 0 }}>
+      <div
+        className="flex items-center justify-between px-6 py-4 border-b"
+        style={{ borderColor: "rgba(253,230,138,0.4)", flexShrink: 0 }}
+      >
         <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-xl flex items-center justify-center"
-            style={{ background: "linear-gradient(135deg,#fbbf24,#f97316)" }}>
+          <div
+            className="w-7 h-7 rounded-xl flex items-center justify-center"
+            style={{ background: "linear-gradient(135deg,#fbbf24,#f97316)" }}
+          >
             <span className="text-white text-sm">✎</span>
           </div>
-          <h2 style={{ fontFamily: "'Playfair Display', serif" }} className="text-lg font-bold text-amber-800">
+          <h2
+            style={{ fontFamily: "'Playfair Display', serif" }}
+            className="text-lg font-bold text-amber-800"
+          >
             New Note
           </h2>
         </div>
@@ -52,7 +64,6 @@ function NoteEditorModal({ show, onClose, onSave }) {
         </button>
       </div>
 
-      {/* Editor */}
       <div className="flex-1 overflow-hidden">
         <NoteEditor
           title={title}
@@ -62,11 +73,18 @@ function NoteEditorModal({ show, onClose, onSave }) {
         />
       </div>
 
-      {/* Action bar */}
-      <div className="flex items-center justify-between px-6 py-4 border-t"
-        style={{ borderColor: "rgba(253,230,138,0.4)", background: "rgba(255,251,235,0.8)", flexShrink: 0 }}>
+      <div
+        className="flex items-center justify-between px-6 py-4 border-t"
+        style={{
+          borderColor: "rgba(253,230,138,0.4)",
+          background: "rgba(255,251,235,0.8)",
+          flexShrink: 0,
+        }}
+      >
         <p className="text-xs text-amber-400">
-          {title.trim() && content.trim() ? "✓ Ready to save" : "Fill in title and content"}
+          {title.trim() && content.trim()
+            ? "✓ Ready to save"
+            : "Fill in title and content"}
         </p>
         <div className="flex gap-2">
           <button
@@ -82,7 +100,13 @@ function NoteEditorModal({ show, onClose, onSave }) {
             onClick={handleSave}
             disabled={!title.trim() || !content.trim()}
             className="px-5 py-2 rounded-xl text-sm font-semibold text-white transition-all hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-            style={{ background: "linear-gradient(135deg,#f97316,#ea580c)", boxShadow: (title.trim() && content.trim()) ? "0 4px 14px rgba(234,88,12,0.3)" : "none" }}
+            style={{
+              background: "linear-gradient(135deg,#f97316,#ea580c)",
+              boxShadow:
+                title.trim() && content.trim()
+                  ? "0 4px 14px rgba(234,88,12,0.3)"
+                  : "none",
+            }}
           >
             Add Note →
           </button>

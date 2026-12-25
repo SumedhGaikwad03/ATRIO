@@ -1,5 +1,13 @@
-// single workspace card inside the rooms dashboard grid
-function RoomCard({ room, index, onOpen, onRequestLeave }) {
+import type { EntityId, RoomDTO } from "../../../types/contracts";
+
+export interface RoomCardProps {
+  room: RoomDTO;
+  index: number;
+  onOpen: (roomId: EntityId) => void;
+  onRequestLeave: (roomId: EntityId) => void;
+}
+
+function RoomCard({ room, index, onOpen, onRequestLeave }: RoomCardProps) {
   const memberCount = room.members?.length || 1;
 
   return (
@@ -15,7 +23,6 @@ function RoomCard({ room, index, onOpen, onRequestLeave }) {
             type="button"
             className="room-leave-btn"
             onClick={(e) => {
-              // stop propagation so clicking Leave opens the confirmation modal instead of entering the room
               e.stopPropagation();
               onRequestLeave(room._id);
             }}
