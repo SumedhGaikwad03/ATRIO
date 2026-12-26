@@ -2,7 +2,7 @@
 
 Lightweight real-time collaboration app for sticky notes and tasks — built for speed, simplicity, and zero friction.
 
-**Live demo:** [notesy-gamma.vercel.app](https://notesy-gamma.vercel.app)
+**Live demo:** [atrio.sumedhgaikwad.com](https://atrio.sumedhgaikwad.com)
 
 ---
 

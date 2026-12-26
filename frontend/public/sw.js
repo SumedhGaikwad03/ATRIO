@@ -1,5 +1,5 @@
 /* Atrio Service Worker */
-const CACHE_NAME = "atrio-v1";
+const CACHE_NAME = "atrio-v2";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -24,11 +24,19 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-/* Fetch — network first, fallback to cache */
+/* Fetch — network first for same-origin static shell only; skip API and Socket.io */
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
-  if (event.request.url.includes("/api/")) return;
-  if (!event.request.url.startsWith("http")) return; // ← add this line
+  if (!event.request.url.startsWith("http")) return;
+
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin !== self.location.origin) return;
+  if (
+    requestUrl.pathname.startsWith("/api/") ||
+    requestUrl.pathname.startsWith("/socket.io")
+  ) {
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)

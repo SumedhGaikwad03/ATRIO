@@ -123,9 +123,21 @@ describe("backend Express routes, DTO mappers, and Socket.io contracts", () => {
     const baseUrl = `http://127.0.0.1:${port}`;
 
     try {
-      const healthRes = await fetch(`${baseUrl}/api/health`);
+      const healthRes = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: "https://atrio.sumedhgaikwad.com" },
+      });
       expect(healthRes.status).toBe(200);
+      expect(healthRes.headers.get("access-control-allow-origin")).toBe(
+        "https://atrio.sumedhgaikwad.com"
+      );
       expect(await healthRes.json()).toEqual({ status: "ok" });
+
+      const legacyOriginRes = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: "https://notesy-gamma.vercel.app" },
+      });
+      expect(legacyOriginRes.headers.get("access-control-allow-origin")).toBe(
+        "https://notesy-gamma.vercel.app"
+      );
 
       const unauthRoomsRes = await fetch(`${baseUrl}/api/rooms/myrooms`);
       expect(unauthRoomsRes.status).toBe(401);
