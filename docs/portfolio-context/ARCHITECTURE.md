@@ -125,3 +125,41 @@ To ensure zero perceived latency, the React client implements optimistic state u
      * If an optimistic note with matching title exists, it is replaced with the socket payload.
 4. **Error Rollback:**
    * If the HTTP request fails, the optimistic item is removed from state.
+
+---
+
+## 6. TARGET ARCHITECTURE EVOLUTION (3-PHASE METAVERSE ROADMAP)
+
+To evolve Atrio into a Pokémon-style 2D collaborative workspace while keeping the existing REST + Socket.io core intact, the architecture extends in three phases (see `FUTURE_PLAN.md` for task-level details):
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│                   React 18 Client (SPA)                     │
+│  ┌──────────────────────┐   ┌────────────────────────────┐  │
+│  │  Classic HUD / Modals │◄──┤  Atrio World (2D Canvas)   │  │
+│  │  NotesBoard · Tasks   │   │  Tilemap · Sprites · NPCs  │  │
+│  └──────────┬───────────┘   │  Web Audio BGM / 8-bit SFX │  │
+│             │               └──────────────┬─────────────┘  │
+└─────────────┼──────────────────────────────┼────────────────┘
+              │ HTTP REST (CRUD)             │ Socket.io (10Hz throttled)
+              ▼                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   Express 5 + Socket.io 4                   │
+│  - REST: Notes, Tasks, Rooms, Auth (userId + JWT)           │
+│  - RAM Maps: roomOnlineUsers + roomPlayersState             │
+│  - Events: player_move, player_emote, timer_sync            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Phase 1: Pokémon-Style 2D Virtual Room (`features/world/`)
+* **2D Tilemap Renderer:** HTML5 `<canvas>` grid (`32x32` px tiles) with collision layers and interactive triggers (corkboard → `NotesBoard`, study desk → `TaskSidebar`, exit mat → `LeaveRoomModal`).
+* **Hybrid View Toggle:** Users can switch between **World View** and **Classic Board View** in `RoomHeader`, and use tap-to-walk on mobile/PWA.
+* **In-Memory Position Sync:** Server tracks `Map<roomId, Map<userId, { x, y, dir }>>` in RAM (never persisted to MongoDB). Clients throttle `player_move` emissions (~100ms) and interpolate remote sprites.
+
+### Phase 2: Client-Side NPCs & Retro Audio Engine
+* **Zero-Backend NPCs:** A **Room Guide NPC** reads live `notes` and `tasks` state to provide interactive RPG dialogue + quick actions; an **Ambient Pet/Mascot NPC** patrols walkable tiles.
+* **Audio Engine (`useSound`):** Gesture-unlocked lo-fi/chiptune BGM loop with a persistent `localStorage` mute toggle in `RoomHeader`, paired with zero-KB 8-bit Web Audio API oscillators for UI/task SFX.
+
+### Phase 3: High-Impact Engagement ("Wow Factor") Layer
+* **Real-Time Social Signals:** Quick pixel emotes (`1`–`4` hotkeys via `player_emote`), `"Quest Complete!"` 8-bit fanfare when all room tasks finish, and synced room Pomodoro focus timer.
+* **Dynamic Environment & Personalization:** Client-side time-of-day lighting tint, selectable room map themes (*Cozy Library*, *Retro Lab*, *Pixel Café*, *Rooftop Garden*), and user-selected `avatarId` sprites.
