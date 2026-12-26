@@ -1,30 +1,31 @@
 /* Atrio Service Worker */
-const CACHE_NAME = "atrio-v2";
-const STATIC_ASSETS = [
-  "/",
-  "/index.html",
-  "/manifest.json"
-];
+const CACHE_NAME = "atrio-v3";
+const STATIC_ASSETS = ["/", "/index.html", "/manifest.json"];
 
-/* Install — cache static shell */
+/* Install — cache static shell safely */
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .catch(() => undefined)
   );
   self.skipWaiting();
 });
 
-/* Activate — clean old caches */
+/* Activate — purge older caches */
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+      )
     )
   );
   self.clients.claim();
 });
 
-/* Fetch — network first for same-origin static shell only; skip API and Socket.io */
+/* Fetch — network-first for SPA HTML navigations only; let browser handle hashed assets, API, and Socket.io natively */
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   if (!event.request.url.startsWith("http")) return;
@@ -38,16 +39,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Only intercept top-level document navigations so hashed Vite assets never fail with undefined cache Responses.
+  if (event.request.mode !== "navigate") {
+    return;
+  }
+
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        // only cache successful responses so 4xx/5xx error pages never get persisted offline
-        if (response && response.ok) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+    (async () => {
+      try {
+        const networkResponse = await fetch(event.request);
+        if (networkResponse && networkResponse.ok) {
+          const clone = networkResponse.clone();
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put("/index.html", clone))
+            .catch(() => undefined);
         }
-        return response;
-      })
-      .catch(() => caches.match(event.request))
+        return networkResponse;
+      } catch {
+        const cachedShell =
+          (await caches.match("/index.html")) || (await caches.match("/"));
+        return cachedShell || Response.error();
+      }
+    })()
   );
 });
