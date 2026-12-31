@@ -165,4 +165,52 @@ describe("features/realtime/hooks/useRoomRealtime", () => {
     expect(disconnectSocket).toHaveBeenCalledTimes(1);
     expect(onAuthError).toHaveBeenCalledTimes(1);
   });
+
+  test("applies room_updated renames and invokes onRoomDeleted on owner delete", () => {
+    let roomState: PopulatedRoomDTO | null = {
+      _id: "room-1",
+      name: "Initial",
+      createdBy: "u1",
+      members: [{ _id: "u1", username: "alice" }],
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    const setRoom: Dispatch<SetStateAction<PopulatedRoomDTO | null>> = jest.fn(
+      (updater) => {
+        roomState = typeof updater === "function" ? updater(roomState) : updater;
+      }
+    );
+    const onRoomDeleted = jest.fn();
+
+    function Harness() {
+      useRoomRealtime({ roomId: "room-1", setRoom, onRoomDeleted });
+      return null;
+    }
+
+    act(() => {
+      root.render(<Harness />);
+    });
+
+    act(() => {
+      triggerSocket("room_updated", {
+        roomId: "room-1",
+        name: "Renamed Live",
+        updatedAt: "2026-01-01T01:00:00.000Z",
+      });
+    });
+
+    expect(roomState?.name).toBe("Renamed Live");
+
+    act(() => {
+      triggerSocket("room_deleted", {
+        roomId: "room-1",
+        message: "Deleted by owner",
+      });
+    });
+
+    expect(onRoomDeleted).toHaveBeenCalledWith({
+      roomId: "room-1",
+      message: "Deleted by owner",
+    });
+  });
 });

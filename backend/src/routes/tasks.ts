@@ -4,11 +4,36 @@ import { toTaskDTO } from "../mappers/dto.js";
 import authMiddleware from "../middleware/auth.js";
 import type { PopulatedRoomMember } from "../models/room.js";
 import Task from "../models/task.js";
+import { recordRoomActivity } from "../realtime/activityStore.js";
 import { getIO } from "../socket.js";
 import { createTaskBodySchema, updateTaskBodySchema } from "../types/contracts/index.js";
 import assertRoomMember from "../utils/verifyRoomMember.js";
 
 const router = express.Router();
+
+const TASK_POPULATE_FIELDS = [
+  { path: "createdBy", select: "username" },
+  { path: "assignee", select: "username" },
+];
+
+type PopulatedTaskFields = {
+  createdBy: PopulatedRoomMember;
+  assignee?: PopulatedRoomMember | null;
+};
+
+function isRoomMemberId(
+  members: unknown[] | undefined,
+  candidateId: string
+): boolean {
+  if (!Array.isArray(members)) return false;
+  return members.some((member) => {
+    const memberId =
+      member && typeof member === "object" && "_id" in member && member._id
+        ? member._id
+        : member;
+    return String(memberId) === String(candidateId);
+  });
+}
 
 router.get(
   "/:roomId/tasks",
@@ -27,7 +52,7 @@ router.get(
           completedAt: 1,
           createdAt: 1,
         })
-        .populate<{ createdBy: PopulatedRoomMember }>("createdBy", "username");
+        .populate<PopulatedTaskFields>(TASK_POPULATE_FIELDS);
 
       return res.json(tasks.map(toTaskDTO));
     } catch (error) {
@@ -55,27 +80,50 @@ router.post(
       }
 
       const { room, error } = await assertRoomMember(roomId, req.userId, { lean: true });
-      if (error) {
-        return res.status(error.status).json({ message: error.message });
+      if (error || !room) {
+        return res
+          .status(error?.status ?? 500)
+          .json({ message: error?.message ?? "Internal server error" });
+      }
+
+      if (
+        parsed.data.assigneeId &&
+        !isRoomMemberId(room.members as unknown[], parsed.data.assigneeId)
+      ) {
+        return res.status(400).json({
+          message: "Assignee must be a member of this room",
+        });
       }
 
       const task = await Task.create({
         room: roomId,
         text: parsed.data.text,
         createdBy: req.userId,
-        ...(room?.isDemo && room.demoExpiresAt
+        assignee: parsed.data.assigneeId ?? null,
+        ...(room.isDemo && room.demoExpiresAt
           ? { isDemo: true, demoExpiresAt: room.demoExpiresAt }
           : {}),
       });
 
-      const populatedTask = await task.populate<{ createdBy: PopulatedRoomMember }>(
-        "createdBy",
-        "username"
+      const populatedTask = await task.populate<PopulatedTaskFields>(
+        TASK_POPULATE_FIELDS
       );
       const taskDto = toTaskDTO(populatedTask);
 
       const io = getIO();
-      io.to(String(roomId)).emit("task_created", taskDto);
+      const roomKey = String(roomId);
+      io.to(roomKey).emit("task_created", taskDto);
+
+      const actorName = req.user?.username || populatedTask.createdBy.username || "Someone";
+      const assignedSuffix = taskDto.assignee
+        ? ` (assigned to ${taskDto.assignee.username})`
+        : "";
+      recordRoomActivity(io, roomKey, {
+        kind: "success",
+        category: "task",
+        actorUsername: actorName,
+        message: `${actorName} added task "${taskDto.text}"${assignedSuffix}`,
+      });
 
       return res.status(201).json(taskDto);
     } catch (error) {
@@ -109,9 +157,11 @@ router.put(
         return res.status(404).json({ message: "Task not found in this room" });
       }
 
-      const { error } = await assertRoomMember(task.room, req.userId, { lean: true });
-      if (error) {
-        return res.status(error.status).json({ message: error.message });
+      const { room, error } = await assertRoomMember(task.room, req.userId, { lean: true });
+      if (error || !room) {
+        return res
+          .status(error?.status ?? 500)
+          .json({ message: error?.message ?? "Internal server error" });
       }
 
       const parsed = updateTaskBodySchema.safeParse(req.body ?? {});
@@ -120,6 +170,18 @@ router.put(
           message: parsed.error.issues[0]?.message || "Invalid task update payload",
         });
       }
+
+      if (
+        parsed.data.assigneeId &&
+        !isRoomMemberId(room.members as unknown[], parsed.data.assigneeId)
+      ) {
+        return res.status(400).json({
+          message: "Assignee must be a member of this room",
+        });
+      }
+
+      const previousCompleted = task.completed;
+      const previousAssigneeId = task.assignee ? String(task.assignee) : null;
 
       if (parsed.data.text !== undefined) {
         task.text = parsed.data.text;
@@ -130,11 +192,17 @@ router.put(
         task.completedAt = parsed.data.completed ? new Date() : null;
       }
 
+      if (parsed.data.assigneeId !== undefined) {
+        task.assignee = parsed.data.assigneeId
+          ? (parsed.data.assigneeId as unknown as mongoose.Types.ObjectId)
+          : null;
+      }
+
       await task.save();
 
-      const populatedTask = await Task.findById(task._id).populate<{
-        createdBy: PopulatedRoomMember;
-      }>("createdBy", "username");
+      const populatedTask = await Task.findById(task._id).populate<PopulatedTaskFields>(
+        TASK_POPULATE_FIELDS
+      );
 
       if (!populatedTask) {
         return res.status(404).json({ message: "Task not found" });
@@ -142,7 +210,40 @@ router.put(
 
       const taskDto = toTaskDTO(populatedTask);
       const io = getIO();
-      io.to(String(task.room)).emit("task_updated", taskDto);
+      const roomKey = String(task.room);
+      io.to(roomKey).emit("task_updated", taskDto);
+
+      const actorName = req.user?.username || "Someone";
+      if (
+        parsed.data.completed !== undefined &&
+        parsed.data.completed !== previousCompleted
+      ) {
+        recordRoomActivity(io, roomKey, {
+          kind: parsed.data.completed ? "success" : "info",
+          category: "task",
+          actorUsername: actorName,
+          message: `${actorName} ${parsed.data.completed ? "completed" : "reopened"} task "${taskDto.text}"`,
+        });
+      } else if (
+        parsed.data.assigneeId !== undefined &&
+        String(parsed.data.assigneeId ?? "") !== String(previousAssigneeId ?? "")
+      ) {
+        recordRoomActivity(io, roomKey, {
+          kind: "info",
+          category: "task",
+          actorUsername: actorName,
+          message: taskDto.assignee
+            ? `${actorName} assigned "${taskDto.text}" to ${taskDto.assignee.username}`
+            : `${actorName} cleared assignee on "${taskDto.text}"`,
+        });
+      } else if (parsed.data.text !== undefined) {
+        recordRoomActivity(io, roomKey, {
+          kind: "info",
+          category: "task",
+          actorUsername: actorName,
+          message: `${actorName} updated task "${taskDto.text}"`,
+        });
+      }
 
       return res.json(taskDto);
     } catch (error) {
@@ -181,10 +282,20 @@ router.delete(
         return res.status(error.status).json({ message: error.message });
       }
 
+      const deletedText = task.text;
       await task.deleteOne();
 
       const io = getIO();
-      io.to(String(task.room)).emit("task_deleted", String(taskId));
+      const roomKey = String(task.room);
+      io.to(roomKey).emit("task_deleted", String(taskId));
+
+      const actorName = req.user?.username || "Someone";
+      recordRoomActivity(io, roomKey, {
+        kind: "warning",
+        category: "task",
+        actorUsername: actorName,
+        message: `${actorName} deleted task "${deletedText}"`,
+      });
 
       return res.status(204).send();
     } catch (error) {

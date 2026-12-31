@@ -1,5 +1,11 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from "react";
-import type { ClientTask, EntityId, TaskDTO, UpdateTaskRequest } from "../../../types/contracts";
+import type {
+  ClientTask,
+  EntityId,
+  TaskDTO,
+  UpdateTaskRequest,
+  UserSummaryDTO,
+} from "../../../types/contracts";
 import { getCurrentUserId } from "../../../utils/auth";
 import { extractApiErrorMessage } from "../../../utils/error";
 import { getUsername } from "../../../utils/storage";
@@ -11,7 +17,10 @@ export interface UseTasksResult {
   error: string | null;
   clearError: () => void;
   fetchTasks: () => Promise<TaskDTO[] | undefined>;
-  createTask: (text: string) => Promise<TaskDTO | undefined>;
+  createTask: (
+    text: string,
+    assignee?: UserSummaryDTO | null
+  ) => Promise<TaskDTO | undefined>;
   updateTask: (taskId: EntityId, data: UpdateTaskRequest) => Promise<TaskDTO>;
   deleteTask: (taskId: EntityId) => Promise<void>;
 }
@@ -35,7 +44,10 @@ export function useTasks(roomId: EntityId | undefined): UseTasksResult {
     }
   }, [roomId]);
 
-  const createTask = async (text: string): Promise<TaskDTO | undefined> => {
+  const createTask = async (
+    text: string,
+    assignee?: UserSummaryDTO | null
+  ): Promise<TaskDTO | undefined> => {
     if (!roomId) return undefined;
     const trimmedText = typeof text === "string" ? text.trim() : "";
     if (!trimmedText) return undefined;
@@ -50,13 +62,16 @@ export function useTasks(roomId: EntityId | undefined): UseTasksResult {
         _id: getCurrentUserId(),
         username: getUsername(),
       },
+      ...(assignee ? { assignee } : {}),
       isOptimistic: true,
     };
 
     setTasks((prev) => [...prev, optimisticTask]);
 
     try {
-      const res = await taskService.createTask(roomId, trimmedText);
+      const res = assignee?._id
+        ? await taskService.createTask(roomId, trimmedText, assignee._id)
+        : await taskService.createTask(roomId, trimmedText);
 
       setTasks((prev) => {
         if (prev.some((t) => String(t._id) === String(res.data._id))) {

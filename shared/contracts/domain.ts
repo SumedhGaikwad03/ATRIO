@@ -20,6 +20,7 @@ export interface RoomDTO {
   name: string;
   createdBy: EntityId;
   members: EntityId[];
+  inviteCode?: string | null;
   isDemo?: boolean;
   demoExpiresAt?: ISODateString | null;
   createdAt: ISODateString;
@@ -31,6 +32,7 @@ export interface PopulatedRoomDTO {
   name: string;
   createdBy: EntityId;
   members: UserSummaryDTO[];
+  inviteCode?: string | null;
   isDemo?: boolean;
   demoExpiresAt?: ISODateString | null;
   createdAt: ISODateString;
@@ -52,6 +54,7 @@ export interface TaskDTO {
   text: string;
   completed: boolean;
   createdBy: UserSummaryDTO;
+  assignee?: UserSummaryDTO | null;
   completedAt: ISODateString | null;
   createdAt: ISODateString;
   updatedAt: ISODateString;
@@ -78,6 +81,7 @@ export interface ClientTask {
   text: string;
   completed: boolean;
   createdBy?: ClientNoteUser;
+  assignee?: ClientNoteUser | null;
   completedAt?: ISODateString | null;
   createdAt?: ISODateString;
   updatedAt?: ISODateString;

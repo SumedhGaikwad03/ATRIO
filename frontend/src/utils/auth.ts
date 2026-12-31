@@ -35,3 +35,13 @@ export const getCurrentUserId = (): string | null => {
 export const clearAuthStorage = (): void => {
   clearAuthSession();
 };
+
+export const resolveSafeRedirect = (
+  raw: string | null | undefined,
+  fallback = "/rooms"
+): string => {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+    return fallback;
+  }
+  return raw;
+};

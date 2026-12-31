@@ -1,7 +1,13 @@
-import type { ClientTask, EntityId, UpdateTaskRequest } from "../../../types/contracts";
+import type {
+  ClientTask,
+  EntityId,
+  UpdateTaskRequest,
+  UserSummaryDTO,
+} from "../../../types/contracts";
 
 export interface TaskItemProps {
   task: ClientTask;
+  members?: UserSummaryDTO[];
   recentlySynced?: boolean;
   onToggle: (taskId: EntityId, data: UpdateTaskRequest) => Promise<unknown>;
   onDelete: (taskId: EntityId) => Promise<unknown>;
@@ -9,10 +15,13 @@ export interface TaskItemProps {
 
 function TaskItem({
   task,
+  members = [],
   recentlySynced = false,
   onToggle,
   onDelete,
 }: TaskItemProps) {
+  const assigneeId = task.assignee?._id ? String(task.assignee._id) : "";
+
   return (
     <div
       className={`task-card${recentlySynced ? " task-card-synced" : ""}`}
@@ -46,23 +55,53 @@ function TaskItem({
             lineHeight: 1.4,
             color: task.completed ? "#a8a29e" : "#1c1917",
             textDecoration: task.completed ? "line-through" : "none",
-            marginBottom: "3px",
+            marginBottom: "4px",
           }}
         >
           {task.text}
         </p>
         <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
           {task.createdBy?.username && (
-            <p
+            <span
               style={{
                 fontSize: "10px",
-                color: "#f97316",
+                color: "#a8a29e",
                 fontWeight: 500,
               }}
             >
-              {task.createdBy.username}
-            </p>
+              by {task.createdBy.username}
+            </span>
           )}
+
+          {members.length > 0 && (
+            <select
+              aria-label={`Assign task: ${task.text}`}
+              value={assigneeId}
+              disabled={Boolean(task.isOptimistic)}
+              className="task-assignee-select"
+              onChange={async (e) => {
+                if (task.isOptimistic) return;
+                const nextAssigneeId = e.target.value || null;
+                try {
+                  await onToggle(task._id, { assigneeId: nextAssigneeId });
+                } catch {
+                  // useTasks handles rollback
+                }
+              }}
+            >
+              <option value="">Unassigned</option>
+              {members.map((member) => (
+                <option key={member._id} value={member._id}>
+                  @{member.username}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {!members.length && task.assignee?.username && (
+            <span className="task-assignee-chip">@{task.assignee.username}</span>
+          )}
+
           {recentlySynced && (
             <span className="task-synced-pill" style={{ marginLeft: 0 }}>
               Synced live ✓

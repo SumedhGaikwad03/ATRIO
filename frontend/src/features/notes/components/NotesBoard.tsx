@@ -9,6 +9,7 @@ export interface NotesBoardProps {
   showTasks: boolean;
   saveEdit: (id: EntityId, title: string, content: string) => Promise<void> | void;
   deleteNote: (id: EntityId) => Promise<void> | void;
+  onMakeTask?: (note: ClientNote) => Promise<unknown> | void;
   roomId: EntityId;
   editingUsers: EditingUsersMap;
   currentUserId: EntityId | null;
@@ -21,6 +22,7 @@ function NotesBoard({
   showTasks,
   saveEdit,
   deleteNote,
+  onMakeTask,
   roomId,
   editingUsers,
   currentUserId,
@@ -65,6 +67,7 @@ function NotesBoard({
                 note={note}
                 saveEdit={saveEdit}
                 deleteNote={deleteNote}
+                onMakeTask={onMakeTask}
                 roomId={roomId}
                 isBeingEditedByOther={isNoteBeingEditedByOther(
                   editingUsers,

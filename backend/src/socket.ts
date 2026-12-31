@@ -9,6 +9,7 @@ import {
   cancelDemoSimulation,
   triggerDemoSimulation,
 } from "./realtime/demoSimulator.js";
+import { getRoomActivities } from "./realtime/activityStore.js";
 import {
   addPresence,
   getOnlineUsers,
@@ -157,6 +158,10 @@ export const initSocket = (server: HttpServer): TypedSocketServer => {
         socket.data.roomId = roomKey;
 
         emitOnlineUsers(roomKey);
+        socket.emit("room_activity_history", {
+          roomId: roomKey,
+          activities: getRoomActivities(roomKey),
+        });
       } catch (error) {
         const msg = error instanceof Error ? error.message : "Unknown error";
         console.error("Join room error:", msg);

@@ -62,6 +62,13 @@ describe("features/tasks/services/taskService", () => {
       text: taskText,
     });
     expect(result).toBe(mockResponse);
+
+    mockedApi.post.mockResolvedValueOnce(mockResponse);
+    await createTask(roomId, "Assign task", "user-2");
+    expect(mockedApi.post).toHaveBeenCalledWith(`/rooms/${roomId}/tasks`, {
+      text: "Assign task",
+      assigneeId: "user-2",
+    });
   });
 
   test("updateTask sends PUT request to /rooms/:roomId/tasks/:taskId with update payload", async () => {

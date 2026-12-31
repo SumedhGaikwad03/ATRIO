@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { signup } from "../features/auth/services/authService";
 import type { SignupRequest } from "../types/contracts";
+import { resolveSafeRedirect } from "../utils/auth";
 import { extractApiErrorMessage } from "../utils/error";
 import "../styles/auth.css";
 
@@ -15,6 +16,12 @@ function Signup() {
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTarget = resolveSafeRedirect(searchParams.get("redirect"));
+  const loginDestination =
+    redirectTarget !== "/rooms"
+      ? `/login?redirect=${encodeURIComponent(redirectTarget)}`
+      : "/login";
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) =>
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -26,7 +33,7 @@ function Signup() {
     setError("");
     try {
       await signup(form);
-      navigate("/login");
+      navigate(loginDestination);
     } catch (err) {
       setError(extractApiErrorMessage(err, "Signup failed"));
     } finally {
@@ -173,7 +180,7 @@ function Signup() {
               <button
                 type="button"
                 className="auth-link-btn"
-                onClick={() => navigate("/login")}
+                onClick={() => navigate(loginDestination)}
               >
                 Sign in
               </button>

@@ -56,9 +56,9 @@ function LeaveRoomModal({ show, onClose, onLeave }: LeaveRoomModalProps) {
           style={{ background: "#fff7ed", border: "1px solid #fde68a" }}
         >
           {[
-            "You'll lose access to all notes in this room",
-            "You'll stop receiving real-time updates",
-            "You'll need a new invite to rejoin",
+            "You'll lose access to this room's notes and tasks",
+            "Notes and tasks stay safely saved for collaborators (or until deleted by the owner)",
+            "You'll need an invite or share link to rejoin later",
           ].map((item, i) => (
             <div key={i} className="flex items-start gap-2 text-amber-800">
               <span className="text-amber-400 mt-0.5 flex-shrink-0">•</span>

@@ -4,7 +4,11 @@ import {
   getMyRooms,
   getRoom,
   createRoom,
+  renameRoom,
+  deleteRoom,
   addMember,
+  manageInviteLink,
+  joinRoomByInvite,
   leaveRoom,
   resetDemoRoom,
 } from "./roomService";
@@ -15,6 +19,7 @@ jest.mock("../../../utils/api", () => ({
     get: jest.fn(),
     post: jest.fn(),
     put: jest.fn(),
+    patch: jest.fn(),
     delete: jest.fn(),
   },
 }));
@@ -105,5 +110,26 @@ describe("features/rooms/services/roomService", () => {
 
     expect(mockedApi.post).toHaveBeenCalledWith(`/rooms/${roomId}/demo-reset`);
     expect(result).toBe(mockResponse);
+  });
+
+  test("renameRoom, deleteRoom, manageInviteLink, and joinRoomByInvite target expected endpoints", async () => {
+    const roomId = "room-123";
+    mockedApi.patch.mockResolvedValueOnce(buildAxiosResponse({ _id: roomId, name: "Renamed" }));
+    await renameRoom(roomId, "Renamed");
+    expect(mockedApi.patch).toHaveBeenCalledWith(`/rooms/${roomId}`, { name: "Renamed" });
+
+    mockedApi.delete.mockResolvedValueOnce(buildAxiosResponse({ message: "Deleted", roomId }));
+    await deleteRoom(roomId);
+    expect(mockedApi.delete).toHaveBeenCalledWith(`/rooms/${roomId}`);
+
+    mockedApi.post.mockResolvedValueOnce(buildAxiosResponse({ inviteCode: "code999" }));
+    await manageInviteLink(roomId, "generate");
+    expect(mockedApi.post).toHaveBeenCalledWith(`/rooms/${roomId}/invite-link`, {
+      action: "generate",
+    });
+
+    mockedApi.post.mockResolvedValueOnce(buildAxiosResponse({ message: "Joined", alreadyMember: false }));
+    await joinRoomByInvite("code999");
+    expect(mockedApi.post).toHaveBeenCalledWith("/rooms/join/code999");
   });
 });

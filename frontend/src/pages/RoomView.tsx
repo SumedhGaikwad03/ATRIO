@@ -4,23 +4,32 @@ import { motion } from "framer-motion";
 
 import ErrorToast from "../components/common/ErrorToast";
 import BetaModal from "../components/modals/BetaModal";
+import ChangePasswordModal from "../features/auth/components/ChangePasswordModal";
 import NoteEditorModal from "../features/notes/components/NoteEditorModal";
 import NotesBoard from "../features/notes/components/NotesBoard";
 import useNotes from "../features/notes/hooks/useNotes";
+import ActivityFeedPopover from "../features/realtime/components/ActivityFeedPopover";
 import useNoteRealtime from "../features/realtime/hooks/useNoteRealtime";
+import useRoomActivity from "../features/realtime/hooks/useRoomActivity";
 import useRoomPresence from "../features/realtime/hooks/useRoomPresence";
 import useRoomRealtime from "../features/realtime/hooks/useRoomRealtime";
 import useTaskRealtime from "../features/realtime/hooks/useTaskRealtime";
-import InviteModal from "../features/rooms/components/InviteModal";
 import DemoBanner from "../features/rooms/components/DemoBanner";
+import InviteModal from "../features/rooms/components/InviteModal";
 import RoomHeader from "../features/rooms/components/RoomHeader";
+import RoomSettingsModal from "../features/rooms/components/RoomSettingsModal";
 import RoomStatusView from "../features/rooms/components/RoomStatusView";
 import useRoom from "../features/rooms/hooks/useRoom";
 import * as roomService from "../features/rooms/services/roomService";
 import TaskSidebar from "../features/tasks/components/TaskSidebar";
 import useTasks from "../features/tasks/hooks/useTasks";
 import socket, { disconnectSocket } from "../sockets";
-import type { DemoActivityPayload, DemoStepPhase, EntityId } from "../types/contracts";
+import type {
+  ClientNote,
+  DemoActivityPayload,
+  DemoStepPhase,
+  EntityId,
+} from "../types/contracts";
 import { clearAuthStorage, getCurrentUserId } from "../utils/auth";
 import {
   getDemoPeerSession,
@@ -39,6 +48,9 @@ function RoomView() {
   const [showEditor, setShowEditor] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
+  const [showRoomSettings, setShowRoomSettings] = useState(false);
+  const [showAccountSettings, setShowAccountSettings] = useState(false);
   const [showBetaNotice, setShowBetaNotice] = useState(false);
   const [demoHeadline, setDemoHeadline] = useState<string | null>(null);
   const [demoActivity, setDemoActivity] = useState<string | null>(null);
@@ -68,6 +80,10 @@ function RoomView() {
     error: roomError,
     fetchRoom,
     addMember,
+    renameRoom,
+    deleteRoom,
+    generateInviteLink,
+    revokeInviteLink,
   } = useRoom(roomId);
 
   const {
@@ -85,12 +101,21 @@ function RoomView() {
     roomId,
     setRoom,
     onAuthError: () => navigate("/login"),
+    onRoomDeleted: (payload) => {
+      navigate("/rooms", {
+        replace: true,
+        state: {
+          notice: payload.message || "This room was deleted by its owner.",
+        },
+      });
+    },
   });
 
   useNoteRealtime({ setNotes });
   useTaskRealtime({ setTasks });
 
   const { onlineUsers, editingUsers } = useRoomPresence();
+  const { activities, unreadCount } = useRoomActivity(roomId, showActivity);
 
   const currentUserId = getCurrentUserId();
   const currentUsername = getUsername();
@@ -210,6 +235,24 @@ function RoomView() {
     setShowInvite(false);
   };
 
+  const handleMakeTaskFromNote = async (note: ClientNote) => {
+    const taskTitle = note.title.trim().slice(0, 200);
+    if (!taskTitle) return;
+    const created = await createTask(taskTitle);
+    if (created?._id) {
+      setRecentlySyncedTaskId(created._id);
+    }
+    setShowTasks(true);
+  };
+
+  const handleDeleteRoom = async () => {
+    await deleteRoom();
+    navigate("/rooms", {
+      replace: true,
+      state: { notice: `"${room?.name || "Room"}" was deleted.` },
+    });
+  };
+
   useEffect(() => {
     fetchNotes();
     fetchRoom();
@@ -265,15 +308,27 @@ function RoomView() {
       <div className="room-layout">
         <RoomHeader
           room={room}
+          currentUserId={currentUserId}
           currentUsername={currentUsername}
           onlineUsers={onlineUsers}
           showTasks={showTasks}
           setShowTasks={setShowTasks}
+          showActivity={showActivity}
+          unreadActivityCount={unreadCount}
+          onToggleActivity={() => setShowActivity((prev) => !prev)}
           setShowInvite={setShowInvite}
           setShowBetaNotice={setShowBetaNotice}
+          onOpenRoomSettings={() => setShowRoomSettings(true)}
+          onOpenAccountSettings={() => setShowAccountSettings(true)}
           onlineHighlight={onlineHighlight}
           taskSyncedHighlight={taskSyncedHighlight}
           navigate={navigate}
+        />
+
+        <ActivityFeedPopover
+          show={showActivity}
+          activities={activities}
+          onClose={() => setShowActivity(false)}
         />
 
         {room?.isDemo && (
@@ -330,6 +385,7 @@ function RoomView() {
             showTasks={showTasks}
             saveEdit={saveEdit}
             deleteNote={deleteNote}
+            onMakeTask={handleMakeTaskFromNote}
             roomId={roomId}
             editingUsers={editingUsers}
             currentUserId={currentUserId}
@@ -349,6 +405,23 @@ function RoomView() {
         show={showInvite}
         onClose={() => setShowInvite(false)}
         onInvite={handleAddMember}
+        inviteCode={room?.inviteCode ?? null}
+        isDemo={Boolean(room?.isDemo)}
+        onGenerateInviteLink={generateInviteLink}
+        onRevokeInviteLink={revokeInviteLink}
+      />
+
+      <RoomSettingsModal
+        show={showRoomSettings}
+        roomName={room?.name || ""}
+        onClose={() => setShowRoomSettings(false)}
+        onRename={renameRoom}
+        onDelete={handleDeleteRoom}
+      />
+
+      <ChangePasswordModal
+        show={showAccountSettings}
+        onClose={() => setShowAccountSettings(false)}
       />
 
       <BetaModal

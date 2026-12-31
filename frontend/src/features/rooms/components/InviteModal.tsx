@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import ModalShell from "../../../components/common/ModalShell";
 import { extractApiErrorMessage } from "../../../utils/error";
 
@@ -6,16 +6,47 @@ export interface InviteModalProps {
   show: boolean;
   onClose: () => void;
   onInvite: (email: string) => Promise<void>;
+  inviteCode?: string | null;
+  isDemo?: boolean;
+  onGenerateInviteLink?: () => Promise<string | null>;
+  onRevokeInviteLink?: () => Promise<void>;
 }
 
-function InviteModal({ show, onClose, onInvite }: InviteModalProps) {
+function InviteModal({
+  show,
+  onClose,
+  onInvite,
+  inviteCode = null,
+  isDemo = false,
+  onGenerateInviteLink,
+  onRevokeInviteLink,
+}: InviteModalProps) {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteError, setInviteError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const inviteUrl =
+    inviteCode && typeof window !== "undefined"
+      ? `${window.location.origin}/join/${inviteCode}`
+      : "";
 
   const handleClose = () => {
     setInviteEmail("");
     setInviteError("");
+    setLinkError("");
+    setCopied(false);
     onClose();
   };
 
@@ -33,6 +64,58 @@ function InviteModal({ show, onClose, onInvite }: InviteModalProps) {
       setInviteError(extractApiErrorMessage(err, "Something went wrong."));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const markCopied = () => {
+    setCopied(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopied(false);
+      copyTimerRef.current = null;
+    }, 2000);
+  };
+
+  const handleCopyUrl = async (urlToCopy: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(urlToCopy);
+        markCopied();
+      }
+    } catch {
+      setLinkError("Copy failed — select and copy the link manually.");
+    }
+  };
+
+  const handleGenerateLink = async () => {
+    if (!onGenerateInviteLink || linkBusy) return;
+    setLinkBusy(true);
+    setLinkError("");
+    try {
+      const code = await onGenerateInviteLink();
+      if (code && typeof window !== "undefined") {
+        await handleCopyUrl(`${window.location.origin}/join/${code}`);
+      }
+    } catch (err) {
+      setLinkError(extractApiErrorMessage(err, "Could not update invite link."));
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const handleRevokeLink = async () => {
+    if (!onRevokeInviteLink || linkBusy) return;
+    setLinkBusy(true);
+    setLinkError("");
+    setCopied(false);
+    try {
+      await onRevokeInviteLink();
+    } catch (err) {
+      setLinkError(extractApiErrorMessage(err, "Could not revoke invite link."));
+    } finally {
+      setLinkBusy(false);
     }
   };
 
@@ -61,13 +144,99 @@ function InviteModal({ show, onClose, onInvite }: InviteModalProps) {
           </button>
         </div>
 
+        {!isDemo && onGenerateInviteLink && (
+          <div
+            className="rounded-xl p-4 mb-5"
+            style={{ background: "#fffbeb", border: "1px solid #fde68a" }}
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-xs font-semibold text-amber-800 uppercase tracking-wider">
+                Shareable Invite Link
+              </span>
+              {inviteCode && onRevokeInviteLink && (
+                <button
+                  type="button"
+                  disabled={linkBusy}
+                  onClick={() => void handleRevokeLink()}
+                  className="text-[11px] font-semibold text-red-500 hover:text-red-600 disabled:opacity-50"
+                >
+                  Revoke link
+                </button>
+              )}
+            </div>
+
+            {inviteUrl ? (
+              <div className="space-y-2.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    aria-label="Shareable room invite link"
+                    value={inviteUrl}
+                    onClick={(e) => e.currentTarget.select()}
+                    className="atrio-modal-input text-xs py-2 px-3"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyUrl(inviteUrl)}
+                    className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white whitespace-nowrap transition"
+                    style={{
+                      background: copied
+                        ? "#059669"
+                        : "linear-gradient(135deg,#f97316,#ea580c)",
+                    }}
+                  >
+                    {copied ? "Copied ✓" : "Copy Link"}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-amber-700">
+                    Anyone signed in with this link can join this room.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={linkBusy}
+                    onClick={() => void handleGenerateLink()}
+                    className="text-[11px] font-semibold text-amber-700 underline underline-offset-2 hover:text-orange-600 disabled:opacity-50"
+                  >
+                    {linkBusy ? "Rotating…" : "Reset link"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs text-amber-700 leading-relaxed">
+                  Share one URL in chat or email — no need to ask for their email first.
+                </p>
+                <button
+                  type="button"
+                  disabled={linkBusy}
+                  onClick={() => void handleGenerateLink()}
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white whitespace-nowrap transition disabled:opacity-50"
+                  style={{
+                    background: "linear-gradient(135deg,#f97316,#ea580c)",
+                  }}
+                >
+                  {linkBusy ? "Creating…" : "Create Link"}
+                </button>
+              </div>
+            )}
+
+            {linkError && (
+              <p role="alert" className="text-xs text-red-600 font-medium mt-2">
+                ⚠ {linkError}
+              </p>
+            )}
+          </div>
+        )}
+
         <form onSubmit={handleInvite}>
           <div className="mb-4">
             <label
               htmlFor="invite-email"
               className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-2 block"
             >
-              Email address
+              Invite by email address
             </label>
             <input
               id="invite-email"

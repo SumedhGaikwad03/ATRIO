@@ -43,6 +43,16 @@ export interface LoginResponse {
   userId: EntityId;
 }
 
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+  token: string;
+}
+
 export interface DemoPeerSession {
   token: string;
   username: string;
@@ -85,6 +95,33 @@ export interface LeaveRoomResponse {
   message: string;
 }
 
+export interface RenameRoomRequest {
+  name: string;
+}
+
+export type RenameRoomResponse = RoomDTO;
+
+export interface DeleteRoomResponse {
+  message: string;
+  roomId: EntityId;
+}
+
+export type InviteLinkAction = "generate" | "revoke";
+
+export interface InviteLinkRequest {
+  action?: InviteLinkAction;
+}
+
+export interface InviteLinkResponse {
+  inviteCode: string | null;
+}
+
+export interface JoinRoomByInviteResponse {
+  message: string;
+  room: PopulatedRoomDTO;
+  alreadyMember: boolean;
+}
+
 export interface CreateNoteRequest {
   title: string;
   content: string;
@@ -102,11 +139,13 @@ export type UpdateNoteResponse = NoteDTO;
 
 export interface CreateTaskRequest {
   text: string;
+  assigneeId?: EntityId | null;
 }
 
 export interface UpdateTaskRequest {
   text?: string;
   completed?: boolean;
+  assigneeId?: EntityId | null;
 }
 
 export type GetTasksResponse = TaskDTO[];

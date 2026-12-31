@@ -4,6 +4,7 @@ import { toNoteDTO } from "../mappers/dto.js";
 import authMiddleware from "../middleware/auth.js";
 import Note from "../models/note.js";
 import type { PopulatedRoomMember } from "../models/room.js";
+import { recordRoomActivity } from "../realtime/activityStore.js";
 import { getIO } from "../socket.js";
 import { createNoteBodySchema, updateNoteBodySchema } from "../types/contracts/index.js";
 import assertRoomMember from "../utils/verifyRoomMember.js";
@@ -73,7 +74,16 @@ router.post("/add", authMiddleware, async (req: Request, res: Response) => {
     const noteDto = toNoteDTO(populatedNote);
 
     const io = getIO();
-    io.to(String(roomId)).emit("note_created", noteDto);
+    const roomKey = String(roomId);
+    io.to(roomKey).emit("note_created", noteDto);
+
+    const actorName = req.user?.username || populatedNote.user.username || "Someone";
+    recordRoomActivity(io, roomKey, {
+      kind: "success",
+      category: "note",
+      actorUsername: actorName,
+      message: `${actorName} created note "${noteDto.title}"`,
+    });
 
     return res.status(201).json(noteDto);
   } catch (error) {
@@ -124,7 +134,16 @@ router.put(
       const noteDto = toNoteDTO(populatedNote);
 
       const io = getIO();
-      io.to(String(note.room)).emit("note_updated", noteDto);
+      const roomKey = String(note.room);
+      io.to(roomKey).emit("note_updated", noteDto);
+
+      const actorName = req.user?.username || "Someone";
+      recordRoomActivity(io, roomKey, {
+        kind: "info",
+        category: "note",
+        actorUsername: actorName,
+        message: `${actorName} updated note "${noteDto.title}"`,
+      });
 
       return res.status(200).json(noteDto);
     } catch (error) {
@@ -155,10 +174,19 @@ router.delete(
       }
 
       const roomId = String(note.room);
+      const deletedTitle = note.title;
       await note.deleteOne();
 
       const io = getIO();
       io.to(roomId).emit("note_deleted", String(id));
+
+      const actorName = req.user?.username || "Someone";
+      recordRoomActivity(io, roomId, {
+        kind: "warning",
+        category: "note",
+        actorUsername: actorName,
+        message: `${actorName} deleted note "${deletedTitle}"`,
+      });
 
       return res.status(204).send();
     } catch (error) {

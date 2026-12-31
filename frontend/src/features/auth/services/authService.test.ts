@@ -1,11 +1,12 @@
 import { AxiosHeaders, type AxiosResponse } from "axios";
 import api from "../../../utils/api";
-import { signup, login, startDemo } from "./authService";
+import { signup, login, startDemo, changePassword } from "./authService";
 
 jest.mock("../../../utils/api", () => ({
   __esModule: true,
   default: {
     post: jest.fn(),
+    put: jest.fn(),
   },
 }));
 
@@ -77,6 +78,25 @@ describe("features/auth/services/authService", () => {
     const result = await startDemo();
 
     expect(mockedApi.post).toHaveBeenCalledWith("/auth/demo");
+    expect(result).toBe(mockResponse);
+  });
+
+  test("changePassword sends PUT request to /auth/password", async () => {
+    const mockResponse = buildAxiosResponse({
+      message: "Password updated",
+      token: "fresh-jwt",
+    });
+    mockedApi.put.mockResolvedValueOnce(mockResponse);
+
+    const result = await changePassword({
+      currentPassword: "oldpassword",
+      newPassword: "newpassword123",
+    });
+
+    expect(mockedApi.put).toHaveBeenCalledWith("/auth/password", {
+      currentPassword: "oldpassword",
+      newPassword: "newpassword123",
+    });
     expect(result).toBe(mockResponse);
   });
 });

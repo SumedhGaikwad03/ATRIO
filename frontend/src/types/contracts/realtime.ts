@@ -1,4 +1,5 @@
-import type { EntityId, NoteDTO, TaskDTO } from "./domain.js";
+import type { WorkspaceNotificationPayload } from "./collaboration.js";
+import type { EntityId, ISODateString, NoteDTO, TaskDTO } from "./domain.js";
 
 export const SOCKET_AUTH_ERRORS = [
   "Authentication error",
@@ -20,6 +21,22 @@ export interface MemberAddedPayload {
 export interface MemberLeftPayload {
   roomId: EntityId;
   userId: EntityId;
+}
+
+export interface RoomUpdatedPayload {
+  roomId: EntityId;
+  name: string;
+  updatedAt: ISODateString;
+}
+
+export interface RoomDeletedPayload {
+  roomId: EntityId;
+  message?: string;
+}
+
+export interface RoomActivityHistoryPayload {
+  roomId: EntityId;
+  activities: WorkspaceNotificationPayload[];
 }
 
 export interface NoteEditingPayload {
@@ -75,6 +92,10 @@ export interface ServerToClientEvents {
   online_users_update: (users: EntityId[]) => void;
   member_added: (payload: MemberAddedPayload) => void;
   memberLeft: (payload: MemberLeftPayload) => void;
+  room_updated: (payload: RoomUpdatedPayload) => void;
+  room_deleted: (payload: RoomDeletedPayload) => void;
+  room_activity_history: (payload: RoomActivityHistoryPayload) => void;
+  workspace_notification: (notification: WorkspaceNotificationPayload) => void;
   note_created: (note: NoteDTO) => void;
   note_updated: (note: NoteDTO) => void;
   note_deleted: (noteId: EntityId) => void;

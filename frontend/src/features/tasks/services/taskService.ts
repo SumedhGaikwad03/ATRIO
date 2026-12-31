@@ -13,9 +13,13 @@ export const getTasks = (roomId: EntityId): Promise<AxiosResponse<GetTasksRespon
 
 export const createTask = (
   roomId: EntityId,
-  text: string
+  text: string,
+  assigneeId?: EntityId | null
 ): Promise<AxiosResponse<CreateTaskResponse>> =>
-  api.post<CreateTaskResponse>(`/rooms/${roomId}/tasks`, { text });
+  api.post<CreateTaskResponse>(
+    `/rooms/${roomId}/tasks`,
+    assigneeId ? { text, assigneeId } : { text }
+  );
 
 export const updateTask = (
   roomId: EntityId,

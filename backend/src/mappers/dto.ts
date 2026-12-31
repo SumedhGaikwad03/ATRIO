@@ -17,6 +17,7 @@ interface RawRoomLike {
   name: string;
   createdBy: Types.ObjectId | string;
   members: Array<Types.ObjectId | string>;
+  inviteCode?: string | null;
   isDemo?: boolean;
   demoExpiresAt?: Date | string | null;
   createdAt: Date | string;
@@ -28,6 +29,7 @@ interface RawPopulatedRoomLike {
   name: string;
   createdBy: Types.ObjectId | string;
   members: RawUserSummaryLike[];
+  inviteCode?: string | null;
   isDemo?: boolean;
   demoExpiresAt?: Date | string | null;
   createdAt: Date | string;
@@ -49,6 +51,7 @@ interface RawTaskLike {
   text: string;
   completed: boolean;
   createdBy: RawUserSummaryLike;
+  assignee?: RawUserSummaryLike | null;
   completedAt: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
@@ -70,6 +73,7 @@ export function toRoomDTO(room: RawRoomLike): RoomDTO {
     name: room.name,
     createdBy: String(room.createdBy),
     members: room.members.map((memberId) => String(memberId)),
+    ...(room.inviteCode ? { inviteCode: room.inviteCode } : {}),
     ...(room.isDemo
       ? {
           isDemo: true,
@@ -89,6 +93,7 @@ export function toPopulatedRoomDTO(room: RawPopulatedRoomLike): PopulatedRoomDTO
     name: room.name,
     createdBy: String(room.createdBy),
     members: room.members.map(toUserSummaryDTO),
+    ...(room.inviteCode ? { inviteCode: room.inviteCode } : {}),
     ...(room.isDemo
       ? {
           isDemo: true,
@@ -120,6 +125,7 @@ export function toTaskDTO(task: RawTaskLike): TaskDTO {
     text: task.text,
     completed: task.completed,
     createdBy: toUserSummaryDTO(task.createdBy),
+    ...(task.assignee ? { assignee: toUserSummaryDTO(task.assignee) } : {}),
     completedAt: task.completedAt ? toISOString(task.completedAt) : null,
     createdAt: toISOString(task.createdAt),
     updatedAt: toISOString(task.updatedAt),

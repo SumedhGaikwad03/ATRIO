@@ -5,6 +5,7 @@ import type {
   EntityId,
   PopulatedRoomDTO,
   UpdateTaskRequest,
+  UserSummaryDTO,
 } from "../../../types/contracts";
 import TaskItem from "./TaskItem";
 
@@ -14,7 +15,10 @@ export interface TaskSidebarProps {
   room: PopulatedRoomDTO | null;
   tasks: ClientTask[];
   recentlySyncedTaskId?: EntityId | null;
-  createTask: (text: string) => Promise<unknown>;
+  createTask: (
+    text: string,
+    assignee?: UserSummaryDTO | null
+  ) => Promise<unknown>;
   updateTask: (taskId: EntityId, data: UpdateTaskRequest) => Promise<unknown>;
   deleteTask: (taskId: EntityId) => Promise<unknown>;
 }
@@ -30,11 +34,32 @@ function TaskSidebar({
   deleteTask,
 }: TaskSidebarProps) {
   const [taskText, setTaskText] = useState("");
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>("");
   const [isAdding, setIsAdding] = useState(false);
 
+  const members = room?.members ?? [];
   const completedTasks = tasks.filter((t) => t.completed).length;
   const totalTasks = tasks.length;
   const taskProgress = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+
+  const submitNewTask = async () => {
+    const text = taskText.trim();
+    if (!text || isAdding) return;
+
+    setIsAdding(true);
+    setTaskText("");
+    const assignee =
+      members.find((m) => String(m._id) === String(selectedAssigneeId)) ?? null;
+
+    try {
+      await createTask(text, assignee);
+      setSelectedAssigneeId("");
+    } catch {
+      setTaskText((current) => current || text);
+    } finally {
+      setIsAdding(false);
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -109,6 +134,7 @@ function TaskSidebar({
                 <TaskItem
                   key={task._id}
                   task={task}
+                  members={members}
                   recentlySynced={Boolean(
                     recentlySyncedTaskId &&
                       String(recentlySyncedTaskId) === String(task._id)
@@ -175,29 +201,61 @@ function TaskSidebar({
                 borderTop: "1px solid rgba(253,230,138,0.4)",
               }}
             >
-              <input
-                placeholder="Add a task and press Enter…"
-                aria-label="Add a task"
-                className="task-input"
-                value={taskText}
-                onChange={(e) => setTaskText(e.target.value)}
-                onKeyDown={async (e) => {
-                  if (e.key === "Enter" && taskText.trim()) {
-                    if (isAdding) return;
-                    setIsAdding(true);
-                    const text = taskText.trim();
-                    setTaskText("");
+              {members.length > 0 && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    marginBottom: "8px",
+                  }}
+                >
+                  <label
+                    htmlFor="new-task-assignee"
+                    style={{ fontSize: "11px", color: "#92400e", fontWeight: 600 }}
+                  >
+                    Assign to
+                  </label>
+                  <select
+                    id="new-task-assignee"
+                    className="task-assignee-select"
+                    value={selectedAssigneeId}
+                    onChange={(e) => setSelectedAssigneeId(e.target.value)}
+                  >
+                    <option value="">Anyone (Unassigned)</option>
+                    {members.map((member) => (
+                      <option key={member._id} value={member._id}>
+                        @{member.username}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-                    try {
-                      await createTask(text);
-                    } catch {
-                      setTaskText((current) => current || text);
-                    } finally {
-                      setIsAdding(false);
+              <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <input
+                  placeholder="Add a task and press Enter…"
+                  aria-label="Add a task"
+                  className="task-input"
+                  value={taskText}
+                  onChange={(e) => setTaskText(e.target.value)}
+                  onKeyDown={async (e) => {
+                    if (e.key === "Enter" && taskText.trim()) {
+                      await submitNewTask();
                     }
-                  }
-                }}
-              />
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={!taskText.trim() || isAdding}
+                  onClick={() => void submitNewTask()}
+                  aria-label="Add task"
+                  className="task-add-btn"
+                >
+                  +
+                </button>
+              </div>
             </div>
           </motion.div>
         </>

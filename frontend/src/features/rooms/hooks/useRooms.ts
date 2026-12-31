@@ -11,6 +11,8 @@ export interface UseRoomsResult {
   clearError: () => void;
   fetchRooms: () => Promise<RoomDTO[] | undefined>;
   createRoom: (name: string) => Promise<RoomDTO>;
+  renameRoom: (roomId: EntityId, name: string) => Promise<RoomDTO>;
+  deleteRoom: (roomId: EntityId) => Promise<void>;
   leaveRoom: (roomId: EntityId) => Promise<void>;
 }
 
@@ -50,6 +52,37 @@ export function useRooms(): UseRoomsResult {
     }
   };
 
+  const renameRoom = async (roomId: EntityId, name: string): Promise<RoomDTO> => {
+    setError(null);
+    try {
+      const res = await roomService.renameRoom(roomId, name);
+      setRooms((prev) =>
+        prev.map((room) =>
+          String(room._id) === String(roomId) ? res.data : room
+        )
+      );
+      return res.data;
+    } catch (err) {
+      console.error("Failed to rename room:", err);
+      setError(extractApiErrorMessage(err, "Failed to rename room."));
+      throw err;
+    }
+  };
+
+  const deleteRoom = async (roomId: EntityId): Promise<void> => {
+    setError(null);
+    try {
+      await roomService.deleteRoom(roomId);
+      setRooms((prev) =>
+        prev.filter((room) => String(room._id) !== String(roomId))
+      );
+    } catch (err) {
+      console.error("Failed to delete room:", err);
+      setError(extractApiErrorMessage(err, "Failed to delete room."));
+      throw err;
+    }
+  };
+
   const leaveRoom = async (roomId: EntityId): Promise<void> => {
     setError(null);
     try {
@@ -74,6 +107,8 @@ export function useRooms(): UseRoomsResult {
     clearError,
     fetchRooms,
     createRoom,
+    renameRoom,
+    deleteRoom,
     leaveRoom,
   };
 }

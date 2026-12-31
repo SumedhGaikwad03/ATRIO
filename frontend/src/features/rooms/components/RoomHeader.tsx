@@ -5,12 +5,18 @@ import type { EntityId, PopulatedRoomDTO } from "../../../types/contracts";
 
 export interface RoomHeaderProps {
   room: PopulatedRoomDTO | null;
+  currentUserId?: EntityId | null;
   currentUsername: string | null;
   onlineUsers: EntityId[];
   showTasks: boolean;
   setShowTasks: Dispatch<SetStateAction<boolean>>;
+  showActivity?: boolean;
+  unreadActivityCount?: number;
+  onToggleActivity?: () => void;
   setShowInvite: Dispatch<SetStateAction<boolean>>;
   setShowBetaNotice: Dispatch<SetStateAction<boolean>>;
+  onOpenRoomSettings?: () => void;
+  onOpenAccountSettings?: () => void;
   onlineHighlight?: boolean;
   taskSyncedHighlight?: boolean;
   navigate: NavigateFunction;
@@ -18,18 +24,28 @@ export interface RoomHeaderProps {
 
 function RoomHeader({
   room,
+  currentUserId = null,
   currentUsername,
   onlineUsers,
   showTasks,
   setShowTasks,
+  showActivity = false,
+  unreadActivityCount = 0,
+  onToggleActivity,
   setShowInvite,
   setShowBetaNotice,
+  onOpenRoomSettings,
+  onOpenAccountSettings,
   onlineHighlight = false,
   taskSyncedHighlight = false,
   navigate,
 }: RoomHeaderProps) {
   const getInitials = (name: string | null): string =>
     name ? name.slice(0, 2).toUpperCase() : "?";
+
+  const isOwner = Boolean(
+    room?.createdBy && currentUserId && String(room.createdBy) === String(currentUserId)
+  );
 
   return (
     <div className="room-header">
@@ -74,6 +90,18 @@ function RoomHeader({
           <div className="vdivider" />
 
           <div className="room-name-badge">{room?.name || "Loading…"}</div>
+
+          {isOwner && !room?.isDemo && onOpenRoomSettings && (
+            <button
+              type="button"
+              className="room-settings-btn"
+              title="Room settings (rename or delete)"
+              aria-label="Room settings"
+              onClick={onOpenRoomSettings}
+            >
+              ⚙
+            </button>
+          )}
         </div>
 
         <div className="header-center">
@@ -98,7 +126,19 @@ function RoomHeader({
         </div>
 
         <div className="header-right">
-          <div className="user-avatar-sm">{getInitials(currentUsername)}</div>
+          {onOpenAccountSettings ? (
+            <button
+              type="button"
+              className="user-avatar-sm user-avatar-btn"
+              title="Account & Password Settings"
+              aria-label="Account settings"
+              onClick={onOpenAccountSettings}
+            >
+              {getInitials(currentUsername)}
+            </button>
+          ) : (
+            <div className="user-avatar-sm">{getInitials(currentUsername)}</div>
+          )}
 
           <div
             className={`online-badge${onlineHighlight ? " online-badge-highlight" : ""}`}
@@ -117,6 +157,21 @@ function RoomHeader({
               <span className="task-synced-pill">✓ synced</span>
             )}
           </button>
+
+          {onToggleActivity && (
+            <button
+              type="button"
+              className={`hbtn hbtn-activity ${showActivity ? "active" : ""}`}
+              onClick={onToggleActivity}
+              aria-expanded={showActivity}
+              aria-label="Recent room activity"
+            >
+              🕒 Activity
+              {unreadActivityCount > 0 && (
+                <span className="activity-badge">{unreadActivityCount}</span>
+              )}
+            </button>
+          )}
 
           <button
             type="button"

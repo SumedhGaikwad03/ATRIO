@@ -9,6 +9,7 @@ export interface IRoom {
   name: string;
   createdBy: Types.ObjectId;
   members: Types.ObjectId[];
+  inviteCode?: string;
   isDemo?: boolean;
   demoExpiresAt?: Date;
   createdAt: Date;
@@ -46,6 +47,10 @@ const RoomSchema = new Schema<IRoom>(
         ref: "User",
       },
     ],
+    inviteCode: {
+      type: String,
+      trim: true,
+    },
     isDemo: {
       type: Boolean,
       default: false,
@@ -61,9 +66,10 @@ const RoomSchema = new Schema<IRoom>(
 
 RoomSchema.index({ members: 1 });
 RoomSchema.index({ createdBy: 1 });
+RoomSchema.index({ inviteCode: 1 }, { unique: true, sparse: true });
 RoomSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
-// Cascade delete dependent notes and tasks when the last member deletes the room.
+// Cascade delete dependent notes and tasks when a room is explicitly deleted (or a demo expires/empties).
 RoomSchema.pre("findOneAndDelete", async function () {
   const room = await this.model.findOne(this.getFilter()).select("_id").lean<{ _id: Types.ObjectId }>();
 

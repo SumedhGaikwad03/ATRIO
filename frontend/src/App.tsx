@@ -13,6 +13,7 @@ import { isTokenValid } from "./utils/auth";
 const Signup = lazy(() => import("./pages/Signup"));
 const Login = lazy(() => import("./pages/Login"));
 const DemoEntry = lazy(() => import("./pages/DemoEntry"));
+const JoinRoom = lazy(() => import("./pages/JoinRoom"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomView = lazy(() => import("./pages/RoomView"));
 
@@ -49,6 +50,7 @@ function App() {
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
             <Route path="/demo" element={<DemoEntry />} />
+            <Route path="/join/:inviteCode" element={<JoinRoom />} />
             <Route
               path="/"
               element={

@@ -8,6 +8,7 @@ export interface NoteCardProps {
   note: ClientNote;
   saveEdit: (id: EntityId, title: string, content: string) => Promise<void> | void;
   deleteNote: (id: EntityId) => Promise<void> | void;
+  onMakeTask?: (note: ClientNote) => Promise<unknown> | void;
   roomId: EntityId;
   isBeingEditedByOther: boolean;
   recentlySynced?: boolean;
@@ -17,6 +18,7 @@ function NoteCard({
   note,
   saveEdit,
   deleteNote,
+  onMakeTask,
   roomId,
   isBeingEditedByOther,
   recentlySynced = false,
@@ -24,12 +26,15 @@ function NoteCard({
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
   const [editContent, setEditContent] = useState("");
+  const [makingTask, setMakingTask] = useState(false);
+  const [taskCreatedFeedback, setTaskCreatedFeedback] = useState(false);
 
   const { startEditing, stopEditing } = useNoteEditingRealtime({ roomId });
 
   const isEditingRef = useRef(isEditing);
   const noteIdRef = useRef(note._id);
   const stopEditingRef = useRef(stopEditing);
+  const taskFeedbackTimerRef = useRef<number | null>(null);
   isEditingRef.current = isEditing;
   noteIdRef.current = note._id;
   stopEditingRef.current = stopEditing;
@@ -38,6 +43,9 @@ function NoteCard({
     return () => {
       if (isEditingRef.current) {
         stopEditingRef.current(noteIdRef.current);
+      }
+      if (taskFeedbackTimerRef.current !== null) {
+        window.clearTimeout(taskFeedbackTimerRef.current);
       }
     };
   }, []);
@@ -68,6 +76,26 @@ function NoteCard({
   const handleCancel = () => {
     setIsEditing(false);
     stopEditing(note._id);
+  };
+
+  const handleMakeTask = async () => {
+    if (!onMakeTask || note.isOptimistic || makingTask) return;
+    setMakingTask(true);
+    try {
+      await onMakeTask(note);
+      setTaskCreatedFeedback(true);
+      if (taskFeedbackTimerRef.current !== null) {
+        window.clearTimeout(taskFeedbackTimerRef.current);
+      }
+      taskFeedbackTimerRef.current = window.setTimeout(() => {
+        setTaskCreatedFeedback(false);
+        taskFeedbackTimerRef.current = null;
+      }, 2000);
+    } catch {
+      // useTasks displays toast error
+    } finally {
+      setMakingTask(false);
+    }
   };
 
   return (
@@ -166,18 +194,46 @@ function NoteCard({
         <>
           <h3 className="font-bold text-lg">{note.title}</h3>
           <p className="mt-2 text-gray-700">{note.content}</p>
-          {note.user?.username && (
-            <div className="mt-3 pt-2 border-t border-yellow-100 flex items-center gap-2">
-              <div className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center flex-shrink-0">
-                <span className="text-white font-bold" style={{ fontSize: "9px" }}>
-                  {note.user.username.slice(0, 1).toUpperCase()}
+          <div className="mt-3 pt-2 border-t border-yellow-100 flex items-center justify-between gap-2">
+            {note.user?.username ? (
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-5 h-5 rounded-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center flex-shrink-0">
+                  <span className="text-white font-bold" style={{ fontSize: "9px" }}>
+                    {note.user.username.slice(0, 1).toUpperCase()}
+                  </span>
+                </div>
+                <span className="text-xs font-medium text-amber-800 truncate">
+                  {note.user.username}
                 </span>
               </div>
-              <span className="text-xs font-medium text-amber-800 truncate">
-                {note.user.username}
-              </span>
-            </div>
-          )}
+            ) : (
+              <span />
+            )}
+
+            {!note.isOptimistic && (
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {onMakeTask && (
+                  <button
+                    type="button"
+                    onClick={() => void handleMakeTask()}
+                    disabled={makingTask}
+                    title="Create a shared task from this note"
+                    className="note-card-action-btn"
+                  >
+                    {taskCreatedFeedback ? "✓ Tasked" : "+ Task"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleStartEdit}
+                  title="Edit note"
+                  className="note-card-action-btn"
+                >
+                  Edit
+                </button>
+              </div>
+            )}
+          </div>
         </>
       )}
     </motion.div>

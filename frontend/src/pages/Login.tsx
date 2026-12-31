@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { login } from "../features/auth/services/authService";
 import {
   launchDemoSession,
   warmUpBackend,
 } from "../features/auth/utils/demoLaunch";
+import { resolveSafeRedirect } from "../utils/auth";
 import { extractApiErrorMessage, getErrorStatus } from "../utils/error";
 import { setAuthSession } from "../utils/storage";
 import "../styles/auth.css";
@@ -17,6 +18,8 @@ function Login() {
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTarget = resolveSafeRedirect(searchParams.get("redirect"));
 
   useEffect(() => {
     warmUpBackend();
@@ -30,7 +33,7 @@ function Login() {
     try {
       const res = await login({ email, password });
       setAuthSession(res.data);
-      navigate("/rooms");
+      navigate(redirectTarget, { replace: true });
     } catch (err) {
       const status = getErrorStatus(err);
       if (status === 429) {
@@ -200,7 +203,13 @@ function Login() {
               <button
                 type="button"
                 className="auth-link-btn"
-                onClick={() => navigate("/signup")}
+                onClick={() =>
+                  navigate(
+                    redirectTarget !== "/rooms"
+                      ? `/signup?redirect=${encodeURIComponent(redirectTarget)}`
+                      : "/signup"
+                  )
+                }
               >
                 Create an account
               </button>

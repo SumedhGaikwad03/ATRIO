@@ -168,6 +168,49 @@
 .atrio-rooms .btn-logout:hover { background:rgba(254,226,226,0.9); border-color:rgba(220,38,38,0.4); transform:translateY(-1px); }
 .atrio-rooms .btn-logout:active { transform:scale(0.97); }
 
+.atrio-rooms .btn-account {
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  background: rgba(255, 251, 235, 0.85);
+  color: #92400e;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+.atrio-rooms .btn-account:hover {
+  background: #fef3c7;
+  transform: translateY(-1px);
+}
+
+.atrio-rooms .room-manage-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(255, 251, 235, 0.85);
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  transition: background 0.15s;
+}
+.atrio-rooms .room-manage-btn:hover {
+  background: #fef3c7;
+}
+
+.atrio-rooms .room-owner-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(249, 115, 22, 0.14);
+  border: 1px solid rgba(249, 115, 22, 0.28);
+  color: #c2410c;
+}
+
 .atrio-rooms .section-label {
   font-size: 11px; font-weight: 600; color: #a8a29e;
   text-transform: uppercase; letter-spacing: 0.08em;

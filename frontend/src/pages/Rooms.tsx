@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ErrorToast from "../components/common/ErrorToast";
+import ChangePasswordModal from "../features/auth/components/ChangePasswordModal";
 import CreateRoomModal from "../features/rooms/components/CreateRoomModal";
 import LeaveRoomModal from "../features/rooms/components/LeaveRoomModal";
 import RoomCard from "../features/rooms/components/RoomCard";
+import RoomSettingsModal from "../features/rooms/components/RoomSettingsModal";
 import RoomsHeader from "../features/rooms/components/RoomsHeader";
 import useRooms from "../features/rooms/hooks/useRooms";
 import { disconnectSocket } from "../sockets";
-import type { EntityId } from "../types/contracts";
-import { clearAuthStorage } from "../utils/auth";
+import type { EntityId, RoomDTO } from "../types/contracts";
+import { clearAuthStorage, getCurrentUserId } from "../utils/auth";
 import { getUsername } from "../utils/storage";
 import "../styles/rooms.css";
 
@@ -20,20 +22,35 @@ function Rooms() {
     clearError,
     fetchRooms,
     createRoom,
+    renameRoom,
+    deleteRoom,
     leaveRoom,
   } = useRooms();
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [roomToManage, setRoomToManage] = useState<RoomDTO | null>(null);
   const [roomToLeave, setRoomToLeave] = useState<EntityId | null>(null);
   const [username, setUsername] = useState("");
+  const [routeNotice, setRouteNotice] = useState<string | null>(null);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentUserId = getCurrentUserId();
 
   useEffect(() => {
     const storedUsername = getUsername();
     if (storedUsername) setUsername(storedUsername);
   }, []);
+
+  useEffect(() => {
+    const state = location.state as { notice?: string } | null;
+    if (state?.notice) {
+      setRouteNotice(state.notice);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
 
   const handleLogout = () => {
     clearAuthStorage();
@@ -88,6 +105,7 @@ function Rooms() {
             username={username}
             roomCount={rooms.length}
             onNewRoom={() => setShowCreateModal(true)}
+            onOpenAccountSettings={() => setShowAccountModal(true)}
             onLogout={handleLogout}
           />
 
@@ -129,7 +147,11 @@ function Rooms() {
                     key={room._id}
                     room={room}
                     index={i}
+                    isOwner={Boolean(
+                      currentUserId && String(room.createdBy) === String(currentUserId)
+                    )}
                     onOpen={handleRoomClick}
+                    onRequestManage={(targetRoom) => setRoomToManage(targetRoom)}
                     onRequestLeave={(id) => {
                       setRoomToLeave(id);
                       setShowLeaveModal(true);
@@ -147,12 +169,33 @@ function Rooms() {
         onClose={() => setShowCreateModal(false)}
         onCreate={handleCreateRoom}
       />
+      <RoomSettingsModal
+        show={Boolean(roomToManage)}
+        roomName={roomToManage?.name || ""}
+        onClose={() => setRoomToManage(null)}
+        onRename={(nextName) =>
+          roomToManage ? renameRoom(roomToManage._id, nextName) : Promise.resolve()
+        }
+        onDelete={() =>
+          roomToManage ? deleteRoom(roomToManage._id) : Promise.resolve()
+        }
+      />
       <LeaveRoomModal
         show={showLeaveModal}
         onClose={() => setShowLeaveModal(false)}
         onLeave={() => handleLeaveRoom(roomToLeave)}
       />
-      <ErrorToast message={error} onDismiss={clearError} />
+      <ChangePasswordModal
+        show={showAccountModal}
+        onClose={() => setShowAccountModal(false)}
+      />
+      <ErrorToast
+        message={error || routeNotice}
+        onDismiss={() => {
+          clearError();
+          setRouteNotice(null);
+        }}
+      />
     </>
   );
 }

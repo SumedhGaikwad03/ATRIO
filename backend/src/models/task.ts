@@ -11,6 +11,7 @@ export interface ITask {
   text: string;
   completed: boolean;
   createdBy: Types.ObjectId;
+  assignee?: Types.ObjectId | null;
   completedAt: Date | null;
   isDemo?: boolean;
   demoExpiresAt?: Date;
@@ -18,9 +19,10 @@ export interface ITask {
   updatedAt: Date;
 }
 
-export interface IPopulatedTask extends Omit<ITask, "createdBy"> {
+export interface IPopulatedTask extends Omit<ITask, "createdBy" | "assignee"> {
   _id: Types.ObjectId;
   createdBy: PopulatedRoomMember;
+  assignee?: PopulatedRoomMember | null;
 }
 
 export type TaskDocument = HydratedDocument<ITask>;
@@ -48,6 +50,11 @@ const TaskSchema = new Schema<ITask>(
       type: Schema.Types.ObjectId,
       ref: "User",
       required: true,
+    },
+    assignee: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     completedAt: {
       type: Date,

@@ -5,6 +5,8 @@ import {
   type MemberAddedPayload,
   type MemberLeftPayload,
   type PopulatedRoomDTO,
+  type RoomDeletedPayload,
+  type RoomUpdatedPayload,
   SOCKET_AUTH_ERRORS,
 } from "../../../types/contracts";
 import { clearAuthStorage } from "../../../utils/auth";
@@ -15,15 +17,19 @@ export interface UseRoomRealtimeOptions {
   roomId: EntityId | undefined;
   setRoom?: Dispatch<SetStateAction<PopulatedRoomDTO | null>>;
   onAuthError?: () => void;
+  onRoomDeleted?: (payload: RoomDeletedPayload) => void;
 }
 
 const useRoomRealtime = ({
   roomId,
   setRoom,
   onAuthError,
+  onRoomDeleted,
 }: UseRoomRealtimeOptions): void => {
   const onAuthErrorRef = useRef(onAuthError);
   onAuthErrorRef.current = onAuthError;
+  const onRoomDeletedRef = useRef(onRoomDeleted);
+  onRoomDeletedRef.current = onRoomDeleted;
 
   useEffect(() => {
     if (!roomId) return;
@@ -71,19 +77,44 @@ const useRoomRealtime = ({
       setRoom((prev) => {
         if (!prev) return prev;
 
+        const remainingMembers = (prev.members || []).filter(
+          (member) => String(member._id) !== String(userId)
+        );
+        const nextCreatedBy =
+          String(prev.createdBy) === String(userId) && remainingMembers.length > 0
+            ? remainingMembers[0]._id
+            : prev.createdBy;
+
         return {
           ...prev,
-          members: (prev.members || []).filter(
-            (member) => String(member._id) !== String(userId)
-          ),
+          createdBy: nextCreatedBy,
+          members: remainingMembers,
         };
       });
+    };
+
+    const handleRoomUpdated = ({
+      roomId: updatedRoomId,
+      name,
+      updatedAt,
+    }: RoomUpdatedPayload): void => {
+      if (!setRoom) return;
+      if (updatedRoomId && String(updatedRoomId) !== String(roomId)) return;
+
+      setRoom((prev) => (prev ? { ...prev, name, updatedAt } : prev));
+    };
+
+    const handleRoomDeleted = (payload: RoomDeletedPayload): void => {
+      if (payload?.roomId && String(payload.roomId) !== String(roomId)) return;
+      onRoomDeletedRef.current?.(payload);
     };
 
     socket.on("connect", handleConnect);
     socket.on("connect_error", handleConnectError);
     socket.on("member_added", handleMemberAdded);
     socket.on("memberLeft", handleMemberLeft);
+    socket.on("room_updated", handleRoomUpdated);
+    socket.on("room_deleted", handleRoomDeleted);
 
     if (socket.connected) {
       handleConnect();
@@ -96,6 +127,8 @@ const useRoomRealtime = ({
       socket.off("connect_error", handleConnectError);
       socket.off("member_added", handleMemberAdded);
       socket.off("memberLeft", handleMemberLeft);
+      socket.off("room_updated", handleRoomUpdated);
+      socket.off("room_deleted", handleRoomDeleted);
       socket.emit("leave_room", roomId);
     };
   }, [roomId, setRoom]);

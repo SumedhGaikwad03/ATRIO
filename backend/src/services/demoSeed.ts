@@ -112,7 +112,13 @@ async function seedRoomContent(
   const insertedTasks = await Task.insertMany(taskDocs);
   const populatedTasks = await Promise.all(
     insertedTasks.map((doc) =>
-      doc.populate<{ createdBy: PopulatedRoomMember }>("createdBy", "username")
+      doc.populate<{
+        createdBy: PopulatedRoomMember;
+        assignee?: PopulatedRoomMember | null;
+      }>([
+        { path: "createdBy", select: "username" },
+        { path: "assignee", select: "username" },
+      ])
     )
   );
 

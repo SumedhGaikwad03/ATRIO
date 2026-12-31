@@ -3,6 +3,7 @@ import Note from "../models/note.js";
 import Room, { type PopulatedRoomMember } from "../models/room.js";
 import Task from "../models/task.js";
 import type { TypedSocketServer } from "../socket.js";
+import { recordRoomActivity } from "./activityStore.js";
 import {
   addPresence,
   getOnlineUsers,
@@ -114,11 +115,21 @@ async function applyLiveTaskChange(
     await openTask.save();
     const populatedTask = await openTask.populate<{
       createdBy: PopulatedRoomMember;
-    }>("createdBy", "username");
+      assignee?: PopulatedRoomMember | null;
+    }>([
+      { path: "createdBy", select: "username" },
+      { path: "assignee", select: "username" },
+    ]);
     const taskDto = toTaskDTO(populatedTask);
     state.lastTaskId = taskDto._id;
 
     io.to(roomKey).emit("task_updated", taskDto);
+    recordRoomActivity(io, roomKey, {
+      kind: "success",
+      category: "task",
+      actorUsername: "Maya",
+      message: `Maya completed task "${taskDto.text}"`,
+    });
     io.to(roomKey).emit("demo_activity", {
       roomId: roomKey,
       step: 4,
@@ -148,11 +159,21 @@ async function applyLiveTaskChange(
   });
   const populatedNewTask = await newTask.populate<{
     createdBy: PopulatedRoomMember;
-  }>("createdBy", "username");
+    assignee?: PopulatedRoomMember | null;
+  }>([
+    { path: "createdBy", select: "username" },
+    { path: "assignee", select: "username" },
+  ]);
   const newTaskDto = toTaskDTO(populatedNewTask);
   state.lastTaskId = newTaskDto._id;
 
   io.to(roomKey).emit("task_created", newTaskDto);
+  recordRoomActivity(io, roomKey, {
+    kind: "success",
+    category: "task",
+    actorUsername: "Maya",
+    message: `Maya added task "${newTaskDto.text}"`,
+  });
   io.to(roomKey).emit("demo_activity", {
     roomId: roomKey,
     step: 4,
@@ -243,7 +264,14 @@ async function executeStep(
       ).populate<{ user: PopulatedRoomMember }>("user", "username");
 
       if (updatedNote) {
-        io.to(roomKey).emit("note_updated", toNoteDTO(updatedNote));
+        const noteDto = toNoteDTO(updatedNote);
+        io.to(roomKey).emit("note_updated", noteDto);
+        recordRoomActivity(io, roomKey, {
+          kind: "info",
+          category: "note",
+          actorUsername: "Maya",
+          message: `Maya updated note "${noteDto.title}"`,
+        });
       }
 
       io.to(roomKey).emit("note_editing_update", {

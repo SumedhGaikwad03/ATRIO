@@ -2,6 +2,7 @@ export interface RoomsHeaderProps {
   username: string;
   roomCount: number;
   onNewRoom: () => void;
+  onOpenAccountSettings?: () => void;
   onLogout: () => void;
 }
 
@@ -9,6 +10,7 @@ function RoomsHeader({
   username,
   roomCount,
   onNewRoom,
+  onOpenAccountSettings,
   onLogout,
 }: RoomsHeaderProps) {
   const getGreeting = (): string => {
@@ -73,6 +75,15 @@ function RoomsHeader({
           <button type="button" className="btn-primary" onClick={onNewRoom}>
             <span style={{ fontSize: "16px", lineHeight: 1 }}>+</span> New Room
           </button>
+          {onOpenAccountSettings && (
+            <button
+              type="button"
+              className="btn-account"
+              onClick={onOpenAccountSettings}
+            >
+              Account
+            </button>
+          )}
           <button type="button" className="btn-logout" onClick={onLogout}>
             <svg
               width="13"

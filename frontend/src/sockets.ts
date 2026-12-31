@@ -20,6 +20,12 @@ export const connectSocket = (): void => {
   socket.connect();
 };
 
+export const refreshSocketAuth = (): void => {
+  socket.auth = {
+    token: getToken(),
+  };
+};
+
 export const disconnectSocket = (): void => {
   if (socket.connected) {
     socket.disconnect();

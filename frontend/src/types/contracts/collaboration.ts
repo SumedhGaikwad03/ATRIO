@@ -41,9 +41,13 @@ export interface SharedFocusTimerState {
   startedAt: ISODateString | null;
 }
 
+export type ActivityCategory = "room" | "note" | "task" | "member";
+
 export interface WorkspaceNotificationPayload {
   id: string;
   kind: "info" | "success" | "warning" | "error";
+  category?: ActivityCategory;
+  actorUsername?: string;
   message: string;
   createdAt: ISODateString;
 }

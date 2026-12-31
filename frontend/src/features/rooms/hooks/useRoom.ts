@@ -15,6 +15,10 @@ export interface UseRoomResult {
   error: RoomError | null;
   fetchRoom: () => Promise<PopulatedRoomDTO | null>;
   addMember: (userEmail: string) => Promise<unknown>;
+  renameRoom: (name: string) => Promise<void>;
+  deleteRoom: () => Promise<void>;
+  generateInviteLink: () => Promise<string | null>;
+  revokeInviteLink: () => Promise<void>;
 }
 
 export function useRoom(roomId: EntityId | undefined): UseRoomResult {
@@ -81,6 +85,39 @@ export function useRoom(roomId: EntityId | undefined): UseRoomResult {
     return res.data;
   };
 
+  const renameRoom = async (name: string): Promise<void> => {
+    if (!roomId) throw new Error("Missing room ID");
+    const res = await roomService.renameRoom(roomId, name);
+    setRoom((prev) =>
+      prev
+        ? {
+            ...prev,
+            name: res.data.name,
+            updatedAt: res.data.updatedAt,
+          }
+        : prev
+    );
+  };
+
+  const deleteRoom = async (): Promise<void> => {
+    if (!roomId) throw new Error("Missing room ID");
+    await roomService.deleteRoom(roomId);
+  };
+
+  const generateInviteLink = async (): Promise<string | null> => {
+    if (!roomId) throw new Error("Missing room ID");
+    const res = await roomService.manageInviteLink(roomId, "generate");
+    const nextCode = res.data.inviteCode;
+    setRoom((prev) => (prev ? { ...prev, inviteCode: nextCode } : prev));
+    return nextCode;
+  };
+
+  const revokeInviteLink = async (): Promise<void> => {
+    if (!roomId) throw new Error("Missing room ID");
+    await roomService.manageInviteLink(roomId, "revoke");
+    setRoom((prev) => (prev ? { ...prev, inviteCode: null } : prev));
+  };
+
   return {
     room,
     setRoom,
@@ -88,6 +125,10 @@ export function useRoom(roomId: EntityId | undefined): UseRoomResult {
     error,
     fetchRoom,
     addMember,
+    renameRoom,
+    deleteRoom,
+    generateInviteLink,
+    revokeInviteLink,
   };
 }
 
