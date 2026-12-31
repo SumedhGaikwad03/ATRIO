@@ -3,6 +3,8 @@ import { toPopulatedRoomDTO, toRoomDTO } from "../mappers/dto.js";
 import authMiddleware from "../middleware/auth.js";
 import Room from "../models/room.js";
 import User from "../models/user.js";
+import { cancelDemoSimulation } from "../realtime/demoSimulator.js";
+import { getOnlineUsers } from "../realtime/presenceStore.js";
 import { resetDemoRoomContent } from "../services/demoSeed.js";
 import { getIO } from "../socket.js";
 import {
@@ -220,6 +222,8 @@ router.post(
 
       const io = getIO();
       const roomKey = String(room._id);
+      cancelDemoSimulation(roomKey);
+      io.to(roomKey).emit("online_users_update", getOnlineUsers(roomKey));
       for (const noteId of result.deletedNoteIds) {
         io.to(roomKey).emit("note_deleted", noteId);
       }

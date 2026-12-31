@@ -11,6 +11,8 @@ export interface RoomHeaderProps {
   setShowTasks: Dispatch<SetStateAction<boolean>>;
   setShowInvite: Dispatch<SetStateAction<boolean>>;
   setShowBetaNotice: Dispatch<SetStateAction<boolean>>;
+  onlineHighlight?: boolean;
+  taskSyncedHighlight?: boolean;
   navigate: NavigateFunction;
 }
 
@@ -22,6 +24,8 @@ function RoomHeader({
   setShowTasks,
   setShowInvite,
   setShowBetaNotice,
+  onlineHighlight = false,
+  taskSyncedHighlight = false,
   navigate,
 }: RoomHeaderProps) {
   const getInitials = (name: string | null): string =>
@@ -96,7 +100,9 @@ function RoomHeader({
         <div className="header-right">
           <div className="user-avatar-sm">{getInitials(currentUsername)}</div>
 
-          <div className="online-badge">
+          <div
+            className={`online-badge${onlineHighlight ? " online-badge-highlight" : ""}`}
+          >
             <span className="online-pulse" />
             {onlineUsers.length} online
           </div>
@@ -107,6 +113,9 @@ function RoomHeader({
             onClick={() => setShowTasks((p) => !p)}
           >
             ☑ Tasks
+            {taskSyncedHighlight && (
+              <span className="task-synced-pill">✓ synced</span>
+            )}
           </button>
 
           <button

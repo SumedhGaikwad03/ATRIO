@@ -12,6 +12,7 @@ export interface NotesBoardProps {
   roomId: EntityId;
   editingUsers: EditingUsersMap;
   currentUserId: EntityId | null;
+  recentlySyncedNoteId?: EntityId | null;
   setShowEditor: Dispatch<SetStateAction<boolean>>;
 }
 
@@ -23,6 +24,7 @@ function NotesBoard({
   roomId,
   editingUsers,
   currentUserId,
+  recentlySyncedNoteId = null,
   setShowEditor,
 }: NotesBoardProps) {
   return (
@@ -68,6 +70,10 @@ function NotesBoard({
                   editingUsers,
                   note._id,
                   currentUserId
+                )}
+                recentlySynced={Boolean(
+                  recentlySyncedNoteId &&
+                    String(recentlySyncedNoteId) === String(note._id)
                 )}
               />
             ))}

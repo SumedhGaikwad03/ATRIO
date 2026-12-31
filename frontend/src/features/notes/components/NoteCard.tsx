@@ -10,6 +10,7 @@ export interface NoteCardProps {
   deleteNote: (id: EntityId) => Promise<void> | void;
   roomId: EntityId;
   isBeingEditedByOther: boolean;
+  recentlySynced?: boolean;
 }
 
 function NoteCard({
@@ -18,6 +19,7 @@ function NoteCard({
   deleteNote,
   roomId,
   isBeingEditedByOther,
+  recentlySynced = false,
 }: NoteCardProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState("");
@@ -81,8 +83,10 @@ function NoteCard({
       className={`relative w-64 bg-white p-5 rounded-md border transition-all duration-300
         ${
           isBeingEditedByOther
-            ? "ring-2 ring-emerald-400 shadow-lg shadow-emerald-200"
-            : "border-yellow-200 shadow-[6px_6px_12px_rgba(0,0,0,0.15)] hover:shadow-[8px_8px_16px_rgba(0,0,0,0.25)]"
+            ? "ring-2 ring-emerald-400 border-emerald-300 shadow-lg shadow-emerald-200/80"
+            : recentlySynced
+              ? "ring-2 ring-amber-400 border-amber-300 shadow-lg shadow-amber-200/80"
+              : "border-yellow-200 shadow-[6px_6px_12px_rgba(0,0,0,0.15)] hover:shadow-[8px_8px_16px_rgba(0,0,0,0.25)]"
         }
       `}
       style={{ rotate: `${getNoteRotation(note._id)}deg` }}
@@ -93,9 +97,24 @@ function NoteCard({
         <motion.div
           initial={{ opacity: 0, y: -5 }}
           animate={{ opacity: 1, y: 0 }}
-          className="absolute top-2 right-2 text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full"
+          className="absolute top-2 right-2 text-xs bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1 rounded-full flex items-center gap-1.5 border border-emerald-300"
         >
-          Editing...
+          <span>Editing</span>
+          <span className="typing-dots" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
+        </motion.div>
+      )}
+
+      {!isBeingEditedByOther && recentlySynced && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9, y: -4 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          className="note-synced-pill"
+        >
+          Synced live ✓
         </motion.div>
       )}
 

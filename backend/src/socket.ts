@@ -200,10 +200,12 @@ export const initSocket = (server: HttpServer): TypedSocketServer => {
       const parsed = socketDemoSimulateSchema.safeParse(payload);
       if (!parsed.success || !ioInstance) return;
 
-      const { roomId: roomKey } = parsed.data;
+      const { roomId: roomKey, action } = parsed.data;
       if (socket.data.roomId !== roomKey || !socket.rooms.has(roomKey)) return;
 
-      void triggerDemoSimulation(ioInstance, roomKey, socket.data.userId);
+      void triggerDemoSimulation(ioInstance, roomKey, socket.data.userId, {
+        action,
+      });
     });
 
     socket.on("leave_room", () => {

@@ -9,52 +9,249 @@ import {
   removePresence,
 } from "./presenceStore.js";
 
-interface SimulationEntry {
+export type DemoActionMode = "start" | "pause" | "resume";
+
+const STEP_DELAY_MS = 3800;
+
+interface SimulationState {
   peerId: string;
-  timers: NodeJS.Timeout[];
+  currentStep: number; // 0..4
+  paused: boolean;
+  lockedNoteId: string | null;
+  hasAddedPresence: boolean;
+  timer: NodeJS.Timeout | null;
 }
 
-const activeSimulations = new Map<string, SimulationEntry>();
-const completedIntroRooms = new Set<string>();
+const activeSimulations = new Map<string, SimulationState>();
 
-function cleanupSimulationEntry(roomKey: string): void {
-  const entry = activeSimulations.get(roomKey);
-  if (!entry) return;
+function clearStateTimer(state: SimulationState): void {
+  if (state.timer) {
+    clearTimeout(state.timer);
+    state.timer = null;
+  }
+}
 
-  for (const timer of entry.timers) {
-    clearTimeout(timer);
+export function cancelDemoSimulation(roomKey: string): void {
+  const state = activeSimulations.get(roomKey);
+  if (!state) return;
+
+  clearStateTimer(state);
+  if (state.hasAddedPresence) {
+    removePresence(roomKey, state.peerId);
   }
   activeSimulations.delete(roomKey);
 }
 
-export function cancelDemoSimulation(roomKey: string): void {
-  const entry = activeSimulations.get(roomKey);
-  if (entry) {
-    for (const timer of entry.timers) {
-      clearTimeout(timer);
-    }
-    removePresence(roomKey, entry.peerId);
-    activeSimulations.delete(roomKey);
+export function clearDemoSimulationsForTests(): void {
+  for (const state of activeSimulations.values()) {
+    clearStateTimer(state);
   }
-  completedIntroRooms.delete(roomKey);
+  activeSimulations.clear();
 }
 
-export function clearDemoSimulationsForTests(): void {
-  for (const roomKey of activeSimulations.keys()) {
-    cleanupSimulationEntry(roomKey);
+function scheduleNextStep(
+  io: TypedSocketServer,
+  roomKey: string,
+  delayMs: number,
+  nextStep: number
+): void {
+  const state = activeSimulations.get(roomKey);
+  if (!state || state.paused) return;
+
+  clearStateTimer(state);
+  state.timer = setTimeout(() => {
+    void executeStep(io, roomKey, nextStep).catch((err) => {
+      console.error("Demo simulation step error:", err);
+    });
+  }, delayMs);
+}
+
+async function executeStep(
+  io: TypedSocketServer,
+  roomKey: string,
+  step: number
+): Promise<void> {
+  const state = activeSimulations.get(roomKey);
+  if (!state || state.paused) return;
+
+  state.currentStep = step;
+
+  if (step === 1) {
+    addPresence(roomKey, state.peerId);
+    state.hasAddedPresence = true;
+    io.to(roomKey).emit("online_users_update", getOnlineUsers(roomKey));
+    io.to(roomKey).emit("demo_activity", {
+      roomId: roomKey,
+      step: 1,
+      totalSteps: 4,
+      phase: "joining",
+      message: "Step 1 of 4: Teammate Maya joined the workspace via Socket.io",
+    });
+    scheduleNextStep(io, roomKey, STEP_DELAY_MS, 2);
+    return;
   }
-  completedIntroRooms.clear();
+
+  if (step === 2) {
+    const targetNote =
+      (await Note.findOne({
+        room: roomKey,
+        title: "Maya's Live Collaboration Note",
+      })
+        .select("_id")
+        .lean()) ??
+      (await Note.findOne({ room: roomKey }).select("_id").lean());
+
+    if (targetNote) {
+      state.lockedNoteId = String(targetNote._id);
+      io.to(roomKey).emit("note_editing_update", {
+        noteId: state.lockedNoteId,
+        userId: state.peerId,
+        isEditing: true,
+      });
+    }
+
+    io.to(roomKey).emit("demo_activity", {
+      roomId: roomKey,
+      step: 2,
+      totalSteps: 4,
+      phase: "editing",
+      targetNoteId: state.lockedNoteId ?? undefined,
+      message:
+        "Step 2 of 4: Maya opened a live edit lock on her sticky note",
+    });
+    scheduleNextStep(io, roomKey, STEP_DELAY_MS, 3);
+    return;
+  }
+
+  if (step === 3) {
+    if (state.lockedNoteId) {
+      const timeLabel = new Date().toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      const updatedNote = await Note.findOneAndUpdate(
+        { _id: state.lockedNoteId, room: roomKey },
+        {
+          content: `Live Socket.io + MongoDB sync confirmed at ${timeLabel}. Open a 2nd browser tab anytime to co-edit with Maya directly.`,
+        },
+        { new: true }
+      ).populate<{ user: PopulatedRoomMember }>("user", "username");
+
+      if (updatedNote) {
+        io.to(roomKey).emit("note_updated", toNoteDTO(updatedNote));
+      }
+
+      io.to(roomKey).emit("note_editing_update", {
+        noteId: state.lockedNoteId,
+        userId: state.peerId,
+        isEditing: false,
+      });
+    }
+
+    const openTask = await Task.findOne({
+      room: roomKey,
+      completed: false,
+    }).sort({ createdAt: 1 });
+
+    let taskUpdated = false;
+    if (openTask) {
+      openTask.completed = true;
+      openTask.completedAt = new Date();
+      await openTask.save();
+      const populatedTask = await openTask.populate<{
+        createdBy: PopulatedRoomMember;
+      }>("createdBy", "username");
+      io.to(roomKey).emit("task_updated", toTaskDTO(populatedTask));
+      taskUpdated = true;
+    }
+
+    io.to(roomKey).emit("demo_activity", {
+      roomId: roomKey,
+      step: 3,
+      totalSteps: 4,
+      phase: "synced",
+      targetNoteId: state.lockedNoteId ?? undefined,
+      taskUpdated,
+      message: taskUpdated
+        ? "Step 3 of 4: Saved note & completed 1 task in MongoDB — synced live!"
+        : "Step 3 of 4: Saved updated note in MongoDB — synced live!",
+    });
+    scheduleNextStep(io, roomKey, STEP_DELAY_MS, 4);
+    return;
+  }
+
+  if (step === 4) {
+    if (state.hasAddedPresence) {
+      removePresence(roomKey, state.peerId);
+      state.hasAddedPresence = false;
+    }
+    clearStateTimer(state);
+    activeSimulations.delete(roomKey);
+
+    io.to(roomKey).emit("online_users_update", getOnlineUsers(roomKey));
+    io.to(roomKey).emit("demo_activity", {
+      roomId: roomKey,
+      step: 4,
+      totalSteps: 4,
+      phase: "ready",
+      message:
+        "Step 4 of 4: Walkthrough complete! Click Open 2nd Live Tab to co-edit yourself.",
+    });
+  }
 }
 
 export async function triggerDemoSimulation(
   io: TypedSocketServer,
   roomKey: string,
   triggeringUserId: string,
-  options: { onlyFirstIntro?: boolean } = {}
+  options: { action?: DemoActionMode } = {}
 ): Promise<boolean> {
-  if (options.onlyFirstIntro && completedIntroRooms.has(roomKey)) {
-    return false;
+  const action = options.action ?? "start";
+
+  if (action === "pause") {
+    const existing = activeSimulations.get(roomKey);
+    if (!existing || existing.paused) return false;
+
+    clearStateTimer(existing);
+    existing.paused = true;
+    io.to(roomKey).emit("demo_activity", {
+      roomId: roomKey,
+      step: existing.currentStep,
+      totalSteps: 4,
+      phase: "paused",
+      targetNoteId: existing.lockedNoteId ?? undefined,
+      message: `Paused at Step ${existing.currentStep} of 4 — inspect the board or click Resume.`,
+    });
+    return true;
   }
+
+  if (action === "resume") {
+    const existing = activeSimulations.get(roomKey);
+    if (!existing || !existing.paused) return false;
+
+    existing.paused = false;
+    const nextStep = Math.min(4, existing.currentStep + 1);
+    io.to(roomKey).emit("demo_activity", {
+      roomId: roomKey,
+      step: existing.currentStep,
+      totalSteps: 4,
+      phase:
+        existing.currentStep === 1
+          ? "joining"
+          : existing.currentStep === 2
+            ? "editing"
+            : existing.currentStep === 3
+              ? "synced"
+              : "ready",
+      targetNoteId: existing.lockedNoteId ?? undefined,
+      message: `Resuming from Step ${existing.currentStep} of 4…`,
+    });
+    scheduleNextStep(io, roomKey, 700, nextStep);
+    return true;
+  }
+
+  // Starting fresh simulation
   if (activeSimulations.has(roomKey)) {
     return false;
   }
@@ -73,115 +270,16 @@ export async function triggerDemoSimulation(
     return false;
   }
 
-  if (options.onlyFirstIntro) {
-    completedIntroRooms.add(roomKey);
-  }
-
-  const timers: NodeJS.Timeout[] = [];
-  activeSimulations.set(roomKey, { peerId: peerMember, timers });
-
-  const schedule = (delayMs: number, fn: () => void | Promise<void>) => {
-    const timer = setTimeout(() => {
-      void Promise.resolve(fn()).catch((err) => {
-        console.error("Demo simulation step error:", err);
-      });
-    }, delayMs);
-    timers.push(timer);
+  const state: SimulationState = {
+    peerId: peerMember,
+    currentStep: 0,
+    paused: false,
+    lockedNoteId: null,
+    hasAddedPresence: false,
+    timer: null,
   };
+  activeSimulations.set(roomKey, state);
 
-  let lockedNoteId: string | null = null;
-
-  // Step 1: Collaborator joins live room presence.
-  schedule(150, () => {
-    if (!activeSimulations.has(roomKey)) return;
-    addPresence(roomKey, peerMember);
-    io.to(roomKey).emit("online_users_update", getOnlineUsers(roomKey));
-    io.to(roomKey).emit("demo_activity", {
-      roomId: roomKey,
-      message: "Maya (live teammate) joined the room",
-    });
-  });
-
-  // Step 2: Collaborator acquires a live note editing lock.
-  schedule(900, async () => {
-    if (!activeSimulations.has(roomKey)) return;
-    const targetNote =
-      (await Note.findOne({
-        room: roomKey,
-        title: "Maya's Live Collaboration Note",
-      })
-        .select("_id")
-        .lean()) ??
-      (await Note.findOne({ room: roomKey }).select("_id").lean());
-
-    if (!targetNote) return;
-    lockedNoteId = String(targetNote._id);
-
-    io.to(roomKey).emit("note_editing_update", {
-      noteId: lockedNoteId,
-      userId: peerMember,
-      isEditing: true,
-    });
-    io.to(roomKey).emit("demo_activity", {
-      roomId: roomKey,
-      message: "Maya is editing a shared note live…",
-    });
-  });
-
-  // Step 3: Persist real update in MongoDB, broadcast note_updated / task_updated, and release lock.
-  schedule(3500, async () => {
-    if (!activeSimulations.has(roomKey)) return;
-
-    if (lockedNoteId) {
-      const timeLabel = new Date().toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-      });
-      const updatedNote = await Note.findOneAndUpdate(
-        { _id: lockedNoteId, room: roomKey },
-        {
-          content: `Live Socket.io + MongoDB sync confirmed at ${timeLabel}. Open a 2nd browser tab anytime to co-edit with Maya directly.`,
-        },
-        { new: true }
-      ).populate<{ user: PopulatedRoomMember }>("user", "username");
-
-      if (updatedNote) {
-        io.to(roomKey).emit("note_updated", toNoteDTO(updatedNote));
-      }
-
-      io.to(roomKey).emit("note_editing_update", {
-        noteId: lockedNoteId,
-        userId: peerMember,
-        isEditing: false,
-      });
-    }
-
-    const openTask = await Task.findOne({ room: roomKey, completed: false })
-      .sort({ createdAt: 1 });
-    if (openTask) {
-      openTask.completed = true;
-      openTask.completedAt = new Date();
-      await openTask.save();
-      const populatedTask = await openTask.populate<{
-        createdBy: PopulatedRoomMember;
-      }>("createdBy", "username");
-      io.to(roomKey).emit("task_updated", toTaskDTO(populatedTask));
-    }
-
-    io.to(roomKey).emit("demo_activity", {
-      roomId: roomKey,
-      message: "Maya saved note & task updates in real time",
-    });
-  });
-
-  // Step 4: Release simulated presence socket cleanly without dropping real 2nd-tab peer sockets.
-  schedule(6000, () => {
-    if (!activeSimulations.has(roomKey)) return;
-    removePresence(roomKey, peerMember);
-    cleanupSimulationEntry(roomKey);
-    io.to(roomKey).emit("online_users_update", getOnlineUsers(roomKey));
-  });
-
+  scheduleNextStep(io, roomKey, 150, 1);
   return true;
 }

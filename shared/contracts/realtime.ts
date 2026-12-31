@@ -29,11 +29,25 @@ export interface NoteEditingPayload {
 
 export interface DemoSimulatePayload {
   roomId: EntityId;
+  action?: "start" | "pause" | "resume";
 }
+
+export type DemoStepPhase =
+  | "idle"
+  | "joining"
+  | "editing"
+  | "synced"
+  | "ready"
+  | "paused";
 
 export interface DemoActivityPayload {
   roomId: EntityId;
   message: string;
+  step?: number;
+  totalSteps?: number;
+  phase?: DemoStepPhase;
+  targetNoteId?: EntityId;
+  taskUpdated?: boolean;
 }
 
 export interface NoteEditingUpdatePayload {

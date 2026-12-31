@@ -118,4 +118,5 @@ export const socketNoteEditingSchema = z.object({
 
 export const socketDemoSimulateSchema = z.object({
   roomId: z.string().min(1),
+  action: z.enum(["start", "pause", "resume"]).optional(),
 });

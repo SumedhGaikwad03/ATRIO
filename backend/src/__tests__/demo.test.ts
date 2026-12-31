@@ -139,11 +139,20 @@ describe("backend one-click live demo sandbox & simulator", () => {
     const started = await triggerDemoSimulation(fakeIo, "r-demo", "u1");
     expect(started).toBe(true);
 
+    // Step 1 (~150ms): Teammate joins
     await jest.advanceTimersByTimeAsync(200);
     expect(getOnlineUsers("r-demo")).toEqual(["maya-1"]);
-    expect(emitted.some((e) => e.event === "online_users_update")).toBe(true);
+    expect(
+      emitted.some(
+        (e) =>
+          e.event === "demo_activity" &&
+          (e.payload as { step?: number; phase?: string }).step === 1 &&
+          (e.payload as { phase?: string }).phase === "joining"
+      )
+    ).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(800);
+    // Step 2 (+3800ms): Edit lock illuminated
+    await jest.advanceTimersByTimeAsync(3850);
     expect(
       emitted.some(
         (e) =>
@@ -152,11 +161,32 @@ describe("backend one-click live demo sandbox & simulator", () => {
       )
     ).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(2600);
+    // Pause mid-walkthrough and verify Step 3 does NOT fire until resumed
+    const paused = await triggerDemoSimulation(fakeIo, "r-demo", "u1", {
+      action: "pause",
+    });
+    expect(paused).toBe(true);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect(emitted.some((e) => e.event === "note_updated")).toBe(false);
+
+    // Resume and watch Step 3 save note + Step 4 finish
+    const resumed = await triggerDemoSimulation(fakeIo, "r-demo", "u1", {
+      action: "resume",
+    });
+    expect(resumed).toBe(true);
+    await jest.advanceTimersByTimeAsync(750);
     expect(emitted.some((e) => e.event === "note_updated")).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(2600);
+    await jest.advanceTimersByTimeAsync(3850);
     expect(getOnlineUsers("r-demo")).toEqual([]);
+    expect(
+      emitted.some(
+        (e) =>
+          e.event === "demo_activity" &&
+          (e.payload as { step?: number; phase?: string }).step === 4 &&
+          (e.payload as { phase?: string }).phase === "ready"
+      )
+    ).toBe(true);
 
     // Cancelling cleans up safely even if called repeatedly
     cancelDemoSimulation("r-demo");
