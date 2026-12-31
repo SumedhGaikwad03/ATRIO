@@ -92,7 +92,7 @@ export async function triggerDemoSimulation(
   let lockedNoteId: string | null = null;
 
   // Step 1: Collaborator joins live room presence.
-  schedule(120, () => {
+  schedule(150, () => {
     if (!activeSimulations.has(roomKey)) return;
     addPresence(roomKey, peerMember);
     io.to(roomKey).emit("online_users_update", getOnlineUsers(roomKey));
@@ -103,7 +103,7 @@ export async function triggerDemoSimulation(
   });
 
   // Step 2: Collaborator acquires a live note editing lock.
-  schedule(750, async () => {
+  schedule(900, async () => {
     if (!activeSimulations.has(roomKey)) return;
     const targetNote =
       (await Note.findOne({
@@ -129,7 +129,7 @@ export async function triggerDemoSimulation(
   });
 
   // Step 3: Persist real update in MongoDB, broadcast note_updated / task_updated, and release lock.
-  schedule(2900, async () => {
+  schedule(3500, async () => {
     if (!activeSimulations.has(roomKey)) return;
 
     if (lockedNoteId) {
@@ -176,7 +176,7 @@ export async function triggerDemoSimulation(
   });
 
   // Step 4: Release simulated presence socket cleanly without dropping real 2nd-tab peer sockets.
-  schedule(5400, () => {
+  schedule(6000, () => {
     if (!activeSimulations.has(roomKey)) return;
     removePresence(roomKey, peerMember);
     cleanupSimulationEntry(roomKey);

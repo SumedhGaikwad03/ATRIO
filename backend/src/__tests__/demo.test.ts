@@ -139,11 +139,11 @@ describe("backend one-click live demo sandbox & simulator", () => {
     const started = await triggerDemoSimulation(fakeIo, "r-demo", "u1");
     expect(started).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(150);
+    await jest.advanceTimersByTimeAsync(200);
     expect(getOnlineUsers("r-demo")).toEqual(["maya-1"]);
     expect(emitted.some((e) => e.event === "online_users_update")).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(700);
+    await jest.advanceTimersByTimeAsync(800);
     expect(
       emitted.some(
         (e) =>
@@ -152,7 +152,7 @@ describe("backend one-click live demo sandbox & simulator", () => {
       )
     ).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(2300);
+    await jest.advanceTimersByTimeAsync(2600);
     expect(emitted.some((e) => e.event === "note_updated")).toBe(true);
 
     await jest.advanceTimersByTimeAsync(2600);

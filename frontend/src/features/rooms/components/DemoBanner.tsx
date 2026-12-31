@@ -35,7 +35,7 @@ function DemoBanner({
           ) : isPeerTab ? (
             "Co-editing live as Maya — edits sync across tabs via Socket.io + MongoDB."
           ) : (
-            "Real Express + MongoDB + Socket.io sandbox. Try simulating Maya or co-edit across 2 tabs."
+            "Real Express + MongoDB + Socket.io sandbox. Click \"Simulate Teammate\" when ready, or open a 2nd tab."
           )}
         </span>
       </div>

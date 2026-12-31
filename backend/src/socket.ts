@@ -157,12 +157,6 @@ export const initSocket = (server: HttpServer): TypedSocketServer => {
         socket.data.roomId = roomKey;
 
         emitOnlineUsers(roomKey);
-
-        if (room.isDemo && ioInstance) {
-          void triggerDemoSimulation(ioInstance, roomKey, socket.data.userId, {
-            onlyFirstIntro: true,
-          });
-        }
       } catch (error) {
         const msg = error instanceof Error ? error.message : "Unknown error";
         console.error("Join room error:", msg);
