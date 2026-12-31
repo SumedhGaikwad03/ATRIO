@@ -54,7 +54,7 @@ router.post(
         });
       }
 
-      const { error } = await assertRoomMember(roomId, req.userId, { lean: true });
+      const { room, error } = await assertRoomMember(roomId, req.userId, { lean: true });
       if (error) {
         return res.status(error.status).json({ message: error.message });
       }
@@ -63,6 +63,9 @@ router.post(
         room: roomId,
         text: parsed.data.text,
         createdBy: req.userId,
+        ...(room?.isDemo && room.demoExpiresAt
+          ? { isDemo: true, demoExpiresAt: room.demoExpiresAt }
+          : {}),
       });
 
       const populatedTask = await task.populate<{ createdBy: PopulatedRoomMember }>(

@@ -12,6 +12,8 @@ export interface INote {
   createdAt: Date;
   user: Types.ObjectId;
   room: Types.ObjectId;
+  isDemo?: boolean;
+  demoExpiresAt?: Date;
 }
 
 export interface IPopulatedNote extends Omit<INote, "user"> {
@@ -45,10 +47,18 @@ const NoteSchema = new Schema<INote>({
     ref: "Room",
     required: true,
   },
+  isDemo: {
+    type: Boolean,
+    default: false,
+  },
+  demoExpiresAt: {
+    type: Date,
+  },
 });
 
 NoteSchema.index({ room: 1, createdAt: -1 });
 NoteSchema.index({ user: 1 });
+NoteSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 const Note: NoteModel =
   (mongoose.models.Note as NoteModel | undefined) ??

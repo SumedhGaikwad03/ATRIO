@@ -9,6 +9,8 @@ export interface IRoom {
   name: string;
   createdBy: Types.ObjectId;
   members: Types.ObjectId[];
+  isDemo?: boolean;
+  demoExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -44,6 +46,13 @@ const RoomSchema = new Schema<IRoom>(
         ref: "User",
       },
     ],
+    isDemo: {
+      type: Boolean,
+      default: false,
+    },
+    demoExpiresAt: {
+      type: Date,
+    },
   },
   {
     timestamps: true,
@@ -52,6 +61,7 @@ const RoomSchema = new Schema<IRoom>(
 
 RoomSchema.index({ members: 1 });
 RoomSchema.index({ createdBy: 1 });
+RoomSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 // Cascade delete dependent notes and tasks when the last member deletes the room.
 RoomSchema.pre("findOneAndDelete", async function () {

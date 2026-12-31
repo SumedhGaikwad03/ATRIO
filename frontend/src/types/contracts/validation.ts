@@ -115,3 +115,7 @@ export const socketNoteEditingSchema = z.object({
   roomId: z.string().min(1),
   noteId: z.string().min(1),
 });
+
+export const socketDemoSimulateSchema = z.object({
+  roomId: z.string().min(1),
+});

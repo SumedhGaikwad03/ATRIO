@@ -6,6 +6,10 @@ import { getJwtSecret } from "./config/env.js";
 import { parseJwtTokenPayload } from "./middleware/auth.js";
 import User from "./models/user.js";
 import {
+  cancelDemoSimulation,
+  triggerDemoSimulation,
+} from "./realtime/demoSimulator.js";
+import {
   addPresence,
   getOnlineUsers,
   removePresence,
@@ -15,6 +19,7 @@ import {
   type InterServerEvents,
   type ServerToClientEvents,
   type SocketSessionData,
+  socketDemoSimulateSchema,
   socketNoteEditingSchema,
 } from "./types/contracts/index.js";
 import assertRoomMember from "./utils/verifyRoomMember.js";
@@ -120,6 +125,9 @@ export const initSocket = (server: HttpServer): TypedSocketServer => {
     socket.data.roomId = null;
 
     removePresence(roomKey, socket.data.userId);
+    if (getOnlineUsers(roomKey).length === 0) {
+      cancelDemoSimulation(roomKey);
+    }
     emitOnlineUsers(roomKey);
   };
 
@@ -149,6 +157,12 @@ export const initSocket = (server: HttpServer): TypedSocketServer => {
         socket.data.roomId = roomKey;
 
         emitOnlineUsers(roomKey);
+
+        if (room.isDemo && ioInstance) {
+          void triggerDemoSimulation(ioInstance, roomKey, socket.data.userId, {
+            onlyFirstIntro: true,
+          });
+        }
       } catch (error) {
         const msg = error instanceof Error ? error.message : "Unknown error";
         console.error("Join room error:", msg);
@@ -186,6 +200,16 @@ export const initSocket = (server: HttpServer): TypedSocketServer => {
         userId: socket.data.userId,
         isEditing: false,
       });
+    });
+
+    socket.on("demo_simulate", (payload) => {
+      const parsed = socketDemoSimulateSchema.safeParse(payload);
+      if (!parsed.success || !ioInstance) return;
+
+      const { roomId: roomKey } = parsed.data;
+      if (socket.data.roomId !== roomKey || !socket.rooms.has(roomKey)) return;
+
+      void triggerDemoSimulation(ioInstance, roomKey, socket.data.userId);
     });
 
     socket.on("leave_room", () => {

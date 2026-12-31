@@ -27,6 +27,15 @@ export interface NoteEditingPayload {
   noteId: EntityId;
 }
 
+export interface DemoSimulatePayload {
+  roomId: EntityId;
+}
+
+export interface DemoActivityPayload {
+  roomId: EntityId;
+  message: string;
+}
+
 export interface NoteEditingUpdatePayload {
   noteId: EntityId;
   userId: EntityId;
@@ -40,6 +49,7 @@ export interface ClientToServerEvents {
   leave_room: (roomId?: EntityId) => void;
   note_editing_start: (payload: NoteEditingPayload) => void;
   note_editing_stop: (payload: NoteEditingPayload) => void;
+  demo_simulate: (payload: DemoSimulatePayload) => void;
 }
 
 export interface ServerToClientEvents {
@@ -54,6 +64,7 @@ export interface ServerToClientEvents {
   task_created: (task: TaskDTO) => void;
   task_updated: (task: TaskDTO) => void;
   task_deleted: (taskId: EntityId) => void;
+  demo_activity: (payload: DemoActivityPayload) => void;
 }
 
 export interface InterServerEvents {}

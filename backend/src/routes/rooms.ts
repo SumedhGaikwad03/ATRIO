@@ -3,9 +3,11 @@ import { toPopulatedRoomDTO, toRoomDTO } from "../mappers/dto.js";
 import authMiddleware from "../middleware/auth.js";
 import Room from "../models/room.js";
 import User from "../models/user.js";
+import { resetDemoRoomContent } from "../services/demoSeed.js";
 import { getIO } from "../socket.js";
 import {
   type AddMemberResponse,
+  type DemoResetResponse,
   addMemberBodySchema,
   createRoomBodySchema,
 } from "../types/contracts/index.js";
@@ -175,6 +177,70 @@ router.delete(
     } catch (err) {
       console.error(err);
       return res.status(500).json({ message: "Server error" });
+    }
+  }
+);
+
+router.post(
+  "/:roomId/demo-reset",
+  authMiddleware,
+  async (req: Request<{ roomId: string }>, res: Response) => {
+    const { roomId } = req.params;
+    const userId = req.userId;
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    try {
+      const { room, error } = await assertRoomMember(roomId, userId);
+      if (error || !room) {
+        return res
+          .status(error?.status ?? 500)
+          .json({ message: error?.message ?? "Internal server error" });
+      }
+
+      if (!room.isDemo) {
+        return res
+          .status(403)
+          .json({ message: "Reset is only allowed in sandbox demo rooms" });
+      }
+
+      const memberIds = room.members.map((m) => String(m));
+      const primaryId = String(room.createdBy);
+      const peerId =
+        memberIds.find((id) => id !== primaryId) ?? primaryId;
+
+      const result = await resetDemoRoomContent(
+        room._id,
+        primaryId,
+        peerId,
+        room.demoExpiresAt
+      );
+
+      const io = getIO();
+      const roomKey = String(room._id);
+      for (const noteId of result.deletedNoteIds) {
+        io.to(roomKey).emit("note_deleted", noteId);
+      }
+      for (const taskId of result.deletedTaskIds) {
+        io.to(roomKey).emit("task_deleted", taskId);
+      }
+      for (const note of result.notes) {
+        io.to(roomKey).emit("note_created", note);
+      }
+      for (const task of result.tasks) {
+        io.to(roomKey).emit("task_created", task);
+      }
+
+      const payload: DemoResetResponse = {
+        message: "Demo workspace reset",
+        roomId: roomKey,
+      };
+      return res.json(payload);
+    } catch (error) {
+      console.error("Error resetting demo room:", error);
+      return res.status(500).json({ message: "Internal server error" });
     }
   }
 );

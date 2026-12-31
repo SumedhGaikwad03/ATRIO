@@ -20,6 +20,8 @@ export interface RoomDTO {
   name: string;
   createdBy: EntityId;
   members: EntityId[];
+  isDemo?: boolean;
+  demoExpiresAt?: ISODateString | null;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }
@@ -29,6 +31,8 @@ export interface PopulatedRoomDTO {
   name: string;
   createdBy: EntityId;
   members: UserSummaryDTO[];
+  isDemo?: boolean;
+  demoExpiresAt?: ISODateString | null;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }

@@ -3,7 +3,12 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "../config/env.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
+import Room from "../models/room.js";
 import User from "../models/user.js";
+import {
+  MAX_ACTIVE_DEMO_ROOMS,
+  createDemoSandboxSession,
+} from "../services/demoSeed.js";
 import {
   type LoginResponse,
   loginBodySchema,
@@ -18,6 +23,32 @@ const authLimiter = createRateLimiter({
   message: "Too many authentication attempts. Please wait a few minutes and try again.",
 });
 
+const demoLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  message: "Too many live demo workspaces started recently. Please wait a few minutes.",
+});
+
+router.post("/demo", demoLimiter, async (_req: Request, res: Response) => {
+  try {
+    const activeDemoRooms = await Room.countDocuments({
+      isDemo: true,
+      demoExpiresAt: { $gt: new Date() },
+    });
+    if (activeDemoRooms >= MAX_ACTIVE_DEMO_ROOMS) {
+      return res.status(429).json({
+        message: "Live demo capacity is currently busy. Please try again shortly.",
+      });
+    }
+
+    const demoSession = await createDemoSandboxSession();
+    return res.status(201).json(demoSession);
+  } catch (error) {
+    console.error("Error creating live demo session:", error);
+    return res.status(500).json({ message: "Unable to start demo workspace right now" });
+  }
+});
+
 router.post("/signup", authLimiter, async (req: Request, res: Response) => {
   try {
     if (process.env.USER_LIMIT_ENABLED === "true") {
@@ -26,7 +57,7 @@ router.post("/signup", authLimiter, async (req: Request, res: Response) => {
         console.error("USER_LIMIT_ENABLED is true but USER_LIMIT is invalid");
         return res.status(500).json({ message: "Server configuration error" });
       }
-      const userCount = await User.countDocuments();
+      const userCount = await User.countDocuments({ isDemo: { $ne: true } });
       if (userCount >= userLimit) {
         return res.status(403).json({
           message: "Atrio is currently at capacity. Check back soon.",

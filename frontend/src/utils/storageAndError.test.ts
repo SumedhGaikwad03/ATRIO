@@ -2,11 +2,13 @@ import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { extractApiErrorMessage, getErrorStatus } from "./error";
 import {
   STORAGE_KEYS,
+  activateDemoPeerFromUrl,
   clearAuthSession,
   getToken,
   getUserId,
   getUsername,
   hasSeenBetaNotice,
+  isDemoPeerTab,
   markBetaNoticeSeen,
   setAuthSession,
 } from "./storage";
@@ -14,6 +16,7 @@ import {
 describe("utils/storage and utils/error", () => {
   beforeEach(() => {
     localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   test("setAuthSession and clearAuthSession manage auth keys consistently", () => {
@@ -38,6 +41,28 @@ describe("utils/storage and utils/error", () => {
 
     clearAuthSession();
     expect(hasSeenBetaNotice()).toBe(true);
+  });
+
+  test("activateDemoPeerFromUrl isolates peer token in sessionStorage without overwriting primary localStorage", () => {
+    setAuthSession({
+      token: "primary-jwt",
+      username: "demo_1",
+      userId: "u-primary",
+      isDemo: true,
+      demoRoomId: "r-demo",
+      peerSession: {
+        token: "peer-jwt",
+        username: "maya_1",
+        userId: "u-peer",
+      },
+    });
+
+    expect(activateDemoPeerFromUrl("?demoPeer=1")).toBe(true);
+    expect(isDemoPeerTab()).toBe(true);
+    expect(getToken()).toBe("peer-jwt");
+    expect(getUsername()).toBe("maya_1");
+    expect(getUserId()).toBe("u-peer");
+    expect(localStorage.getItem(STORAGE_KEYS.TOKEN)).toBe("primary-jwt");
   });
 
   test("extractApiErrorMessage and getErrorStatus handle AxiosError, shape-like objects, and unknown errors", () => {

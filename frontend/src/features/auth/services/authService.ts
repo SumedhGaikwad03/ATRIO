@@ -1,5 +1,6 @@
 import type { AxiosResponse } from "axios";
 import type {
+  DemoSessionResponse,
   LoginRequest,
   LoginResponse,
   SignupRequest,
@@ -12,3 +13,6 @@ export const signup = (data: SignupRequest): Promise<AxiosResponse<SignupRespons
 
 export const login = (data: LoginRequest): Promise<AxiosResponse<LoginResponse>> =>
   api.post<LoginResponse>("/auth/login", data);
+
+export const startDemo = (): Promise<AxiosResponse<DemoSessionResponse>> =>
+  api.post<DemoSessionResponse>("/auth/demo");

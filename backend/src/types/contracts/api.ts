@@ -1,5 +1,6 @@
 import type {
   EntityId,
+  ISODateString,
   NoteDTO,
   PopulatedRoomDTO,
   RoomDTO,
@@ -40,6 +41,27 @@ export interface LoginResponse {
   token: string;
   username: string;
   userId: EntityId;
+}
+
+export interface DemoPeerSession {
+  token: string;
+  username: string;
+  userId: EntityId;
+}
+
+export interface DemoSessionResponse {
+  token: string;
+  username: string;
+  userId: EntityId;
+  isDemo: true;
+  demoRoomId: EntityId;
+  demoExpiresAt: ISODateString;
+  peerSession: DemoPeerSession;
+}
+
+export interface DemoResetResponse {
+  message: string;
+  roomId: EntityId;
 }
 
 export interface CreateRoomRequest {

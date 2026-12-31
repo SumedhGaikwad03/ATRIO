@@ -51,7 +51,7 @@ router.post("/add", authMiddleware, async (req: Request, res: Response) => {
 
     const { title, content, roomId } = parsed.data;
 
-    const { error } = await assertRoomMember(roomId, req.userId, { lean: true });
+    const { room, error } = await assertRoomMember(roomId, req.userId, { lean: true });
     if (error) {
       return res.status(error.status).json({ message: error.message });
     }
@@ -61,6 +61,9 @@ router.post("/add", authMiddleware, async (req: Request, res: Response) => {
       content,
       user: req.userId,
       room: roomId,
+      ...(room?.isDemo && room.demoExpiresAt
+        ? { isDemo: true, demoExpiresAt: room.demoExpiresAt }
+        : {}),
     });
 
     const populatedNote = await note.populate<{ user: PopulatedRoomMember }>(

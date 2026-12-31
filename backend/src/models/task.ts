@@ -12,6 +12,8 @@ export interface ITask {
   completed: boolean;
   createdBy: Types.ObjectId;
   completedAt: Date | null;
+  isDemo?: boolean;
+  demoExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,11 +53,20 @@ const TaskSchema = new Schema<ITask>(
       type: Date,
       default: null,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+    },
+    demoExpiresAt: {
+      type: Date,
+    },
   },
   {
     timestamps: true,
   }
 );
+
+TaskSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 const Task: TaskModel =
   (mongoose.models.Task as TaskModel | undefined) ??

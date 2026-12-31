@@ -12,6 +12,7 @@ import { isTokenValid } from "./utils/auth";
 // Split page bundles by route so users on login/rooms do not download RoomView code upfront.
 const Signup = lazy(() => import("./pages/Signup"));
 const Login = lazy(() => import("./pages/Login"));
+const DemoEntry = lazy(() => import("./pages/DemoEntry"));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const RoomView = lazy(() => import("./pages/RoomView"));
 
@@ -47,6 +48,7 @@ function App() {
           <Routes>
             <Route path="/signup" element={<Signup />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/demo" element={<DemoEntry />} />
             <Route
               path="/"
               element={

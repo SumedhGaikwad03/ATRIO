@@ -6,6 +6,7 @@ import {
   createRoom,
   addMember,
   leaveRoom,
+  resetDemoRoom,
 } from "./roomService";
 
 jest.mock("../../../utils/api", () => ({
@@ -89,6 +90,20 @@ describe("features/rooms/services/roomService", () => {
 
     expect(mockedApi.delete).toHaveBeenCalledTimes(1);
     expect(mockedApi.delete).toHaveBeenCalledWith(`/rooms/${roomId}/leave`);
+    expect(result).toBe(mockResponse);
+  });
+
+  test("resetDemoRoom sends POST request to /rooms/:roomId/demo-reset", async () => {
+    const roomId = "room-demo";
+    const mockResponse = buildAxiosResponse({
+      message: "Demo workspace reset",
+      roomId,
+    });
+    mockedApi.post.mockResolvedValueOnce(mockResponse);
+
+    const result = await resetDemoRoom(roomId);
+
+    expect(mockedApi.post).toHaveBeenCalledWith(`/rooms/${roomId}/demo-reset`);
     expect(result).toBe(mockResponse);
   });
 });

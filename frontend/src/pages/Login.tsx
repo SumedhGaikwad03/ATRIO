@@ -1,6 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { login } from "../features/auth/services/authService";
+import {
+  launchDemoSession,
+  warmUpBackend,
+} from "../features/auth/utils/demoLaunch";
 import { extractApiErrorMessage, getErrorStatus } from "../utils/error";
 import { setAuthSession } from "../utils/storage";
 import "../styles/auth.css";
@@ -9,13 +13,18 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
 
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (loading) return;
+    if (loading || demoLoading) return;
     setLoading(true);
     setError("");
     try {
@@ -35,6 +44,25 @@ function Login() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStartDemo = async () => {
+    if (loading || demoLoading) return;
+    setDemoLoading(true);
+    setError("");
+    try {
+      const demoRoomId = await launchDemoSession();
+      navigate(`/rooms/${demoRoomId}`);
+    } catch (err) {
+      setError(
+        extractApiErrorMessage(
+          err,
+          "Unable to start the live demo workspace right now. Please try again."
+        )
+      );
+    } finally {
+      setDemoLoading(false);
     }
   };
 
@@ -132,7 +160,7 @@ function Login() {
                 </div>
               )}
 
-              <button type="submit" className="auth-btn" disabled={loading}>
+              <button type="submit" className="auth-btn" disabled={loading || demoLoading}>
                 {loading ? (
                   <>
                     <span className="spinner" />
@@ -148,7 +176,26 @@ function Login() {
               <span>or</span>
             </div>
 
-            <div className="auth-footer">
+            <button
+              type="button"
+              className="demo-btn"
+              onClick={handleStartDemo}
+              disabled={loading || demoLoading}
+            >
+              {demoLoading ? (
+                <>
+                  <span className="spinner spinner-dark" />
+                  Launching live sandbox…
+                </>
+              ) : (
+                "Try Live Demo (No Sign-Up) →"
+              )}
+            </button>
+            <p className="demo-caption">
+              Opens an isolated 2h workspace with real MongoDB + Socket.io sync
+            </p>
+
+            <div className="auth-footer" style={{ marginTop: "16px" }}>
               New to Atrio?{" "}
               <button
                 type="button"

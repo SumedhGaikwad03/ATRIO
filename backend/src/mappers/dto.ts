@@ -17,6 +17,8 @@ interface RawRoomLike {
   name: string;
   createdBy: Types.ObjectId | string;
   members: Array<Types.ObjectId | string>;
+  isDemo?: boolean;
+  demoExpiresAt?: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -26,6 +28,8 @@ interface RawPopulatedRoomLike {
   name: string;
   createdBy: Types.ObjectId | string;
   members: RawUserSummaryLike[];
+  isDemo?: boolean;
+  demoExpiresAt?: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
@@ -66,6 +70,14 @@ export function toRoomDTO(room: RawRoomLike): RoomDTO {
     name: room.name,
     createdBy: String(room.createdBy),
     members: room.members.map((memberId) => String(memberId)),
+    ...(room.isDemo
+      ? {
+          isDemo: true,
+          demoExpiresAt: room.demoExpiresAt
+            ? toISOString(room.demoExpiresAt)
+            : null,
+        }
+      : {}),
     createdAt: toISOString(room.createdAt),
     updatedAt: toISOString(room.updatedAt),
   };
@@ -77,6 +89,14 @@ export function toPopulatedRoomDTO(room: RawPopulatedRoomLike): PopulatedRoomDTO
     name: room.name,
     createdBy: String(room.createdBy),
     members: room.members.map(toUserSummaryDTO),
+    ...(room.isDemo
+      ? {
+          isDemo: true,
+          demoExpiresAt: room.demoExpiresAt
+            ? toISOString(room.demoExpiresAt)
+            : null,
+        }
+      : {}),
     createdAt: toISOString(room.createdAt),
     updatedAt: toISOString(room.updatedAt),
   };

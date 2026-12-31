@@ -3,6 +3,7 @@ import type {
   AddMemberRequest,
   AddMemberResponse,
   CreateRoomResponse,
+  DemoResetResponse,
   EntityId,
   GetMyRoomsResponse,
   GetRoomResponse,
@@ -27,3 +28,8 @@ export const addMember = (
 
 export const leaveRoom = (roomId: EntityId): Promise<AxiosResponse<LeaveRoomResponse>> =>
   api.delete<LeaveRoomResponse>(`/rooms/${roomId}/leave`);
+
+export const resetDemoRoom = (
+  roomId: EntityId
+): Promise<AxiosResponse<DemoResetResponse>> =>
+  api.post<DemoResetResponse>(`/rooms/${roomId}/demo-reset`);

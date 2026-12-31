@@ -1,6 +1,6 @@
 import { AxiosHeaders, type AxiosResponse } from "axios";
 import api from "../../../utils/api";
-import { signup, login } from "./authService";
+import { signup, login, startDemo } from "./authService";
 
 jest.mock("../../../utils/api", () => ({
   __esModule: true,
@@ -55,6 +55,28 @@ describe("features/auth/services/authService", () => {
 
     expect(mockedApi.post).toHaveBeenCalledTimes(1);
     expect(mockedApi.post).toHaveBeenCalledWith("/auth/login", credentials);
+    expect(result).toBe(mockResponse);
+  });
+
+  test("startDemo sends POST request to /auth/demo", async () => {
+    const mockResponse = buildAxiosResponse({
+      token: "demo-jwt",
+      username: "demo_abcd",
+      userId: "u-demo",
+      isDemo: true as const,
+      demoRoomId: "r-demo",
+      demoExpiresAt: "2026-01-01T02:00:00.000Z",
+      peerSession: {
+        token: "peer-jwt",
+        username: "maya_abcd",
+        userId: "u-peer",
+      },
+    });
+    mockedApi.post.mockResolvedValueOnce(mockResponse);
+
+    const result = await startDemo();
+
+    expect(mockedApi.post).toHaveBeenCalledWith("/auth/demo");
     expect(result).toBe(mockResponse);
   });
 });

@@ -6,6 +6,8 @@ export interface IUser {
   email: string;
   password: string;
   passwordChangedAt?: Date;
+  isDemo?: boolean;
+  demoExpiresAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,9 +38,18 @@ const UserSchema = new Schema<IUser>(
     passwordChangedAt: {
       type: Date,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+    },
+    demoExpiresAt: {
+      type: Date,
+    },
   },
   { timestamps: true }
 );
+
+UserSchema.index({ demoExpiresAt: 1 }, { expireAfterSeconds: 0 });
 
 UserSchema.pre("save", async function () {
   if (!this.isModified("password")) return;

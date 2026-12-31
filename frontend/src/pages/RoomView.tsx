@@ -12,15 +12,21 @@ import useRoomPresence from "../features/realtime/hooks/useRoomPresence";
 import useRoomRealtime from "../features/realtime/hooks/useRoomRealtime";
 import useTaskRealtime from "../features/realtime/hooks/useTaskRealtime";
 import InviteModal from "../features/rooms/components/InviteModal";
+import DemoBanner from "../features/rooms/components/DemoBanner";
 import RoomHeader from "../features/rooms/components/RoomHeader";
 import RoomStatusView from "../features/rooms/components/RoomStatusView";
 import useRoom from "../features/rooms/hooks/useRoom";
+import * as roomService from "../features/rooms/services/roomService";
 import TaskSidebar from "../features/tasks/components/TaskSidebar";
 import useTasks from "../features/tasks/hooks/useTasks";
-import { getCurrentUserId } from "../utils/auth";
+import socket, { disconnectSocket } from "../sockets";
+import type { DemoActivityPayload } from "../types/contracts";
+import { clearAuthStorage, getCurrentUserId } from "../utils/auth";
 import {
+  getDemoPeerSession,
   getUsername,
   hasSeenBetaNotice,
+  isDemoPeerTab,
   markBetaNoticeSeen,
 } from "../utils/storage";
 
@@ -34,6 +40,8 @@ function RoomView() {
   const [showInvite, setShowInvite] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
   const [showBetaNotice, setShowBetaNotice] = useState(false);
+  const [demoActivity, setDemoActivity] = useState<string | null>(null);
+  const [resettingDemo, setResettingDemo] = useState(false);
 
   const {
     notes,
@@ -79,6 +87,39 @@ function RoomView() {
 
   const currentUserId = getCurrentUserId();
   const currentUsername = getUsername();
+  const peerTab = isDemoPeerTab();
+  const hasPeerSession = Boolean(getDemoPeerSession());
+
+  useEffect(() => {
+    if (!roomId) return;
+
+    let clearTimer: number | undefined;
+    const handleDemoActivity = (payload: DemoActivityPayload): void => {
+      if (String(payload.roomId) !== String(roomId)) return;
+      setDemoActivity(payload.message);
+      if (clearTimer) window.clearTimeout(clearTimer);
+      clearTimer = window.setTimeout(() => setDemoActivity(null), 4800);
+    };
+
+    socket.on("demo_activity", handleDemoActivity);
+    return () => {
+      socket.off("demo_activity", handleDemoActivity);
+      if (clearTimer) window.clearTimeout(clearTimer);
+    };
+  }, [roomId]);
+
+  const handleResetDemo = async () => {
+    if (!roomId || resettingDemo) return;
+    setResettingDemo(true);
+    try {
+      await roomService.resetDemoRoom(roomId);
+      setDemoActivity("Demo notes & tasks reset to starter state");
+    } catch {
+      setDemoActivity("Could not reset demo right now");
+    } finally {
+      setResettingDemo(false);
+    }
+  };
 
   useEffect(() => {
     if (room?.name) {
@@ -165,6 +206,26 @@ function RoomView() {
           setShowBetaNotice={setShowBetaNotice}
           navigate={navigate}
         />
+
+        {room?.isDemo && (
+          <DemoBanner
+            roomId={roomId}
+            isPeerTab={peerTab}
+            hasPeerSession={hasPeerSession}
+            activityMessage={demoActivity}
+            resetting={resettingDemo}
+            onSimulateTeammate={() => socket.emit("demo_simulate", { roomId })}
+            onOpenSecondTab={(id) =>
+              window.open(`/rooms/${id}?demoPeer=1`, "_blank", "noopener")
+            }
+            onResetDemo={handleResetDemo}
+            onLeaveToSignup={() => {
+              clearAuthStorage();
+              disconnectSocket();
+              navigate("/signup");
+            }}
+          />
+        )}
 
         <div style={{ display: "flex", flex: 1 }}>
           <TaskSidebar
