@@ -40,10 +40,12 @@ function RoomView() {
   const [showInvite, setShowInvite] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
   const [showBetaNotice, setShowBetaNotice] = useState(false);
+  const [demoHeadline, setDemoHeadline] = useState<string | null>(null);
   const [demoActivity, setDemoActivity] = useState<string | null>(null);
   const [demoStep, setDemoStep] = useState<number>(0);
   const [demoPhase, setDemoPhase] = useState<DemoStepPhase>("idle");
   const [recentlySyncedNoteId, setRecentlySyncedNoteId] = useState<EntityId | null>(null);
+  const [recentlySyncedTaskId, setRecentlySyncedTaskId] = useState<EntityId | null>(null);
   const [onlineHighlight, setOnlineHighlight] = useState(false);
   const [taskSyncedHighlight, setTaskSyncedHighlight] = useState(false);
   const [resettingDemo, setResettingDemo] = useState(false);
@@ -100,12 +102,16 @@ function RoomView() {
 
     let idleClearTimer: number | undefined;
     let noteSyncTimer: number | undefined;
+    let taskHighlightTimer: number | undefined;
     let onlineTimer: number | undefined;
     let taskTimer: number | undefined;
 
     const handleDemoActivity = (payload: DemoActivityPayload): void => {
       if (String(payload.roomId) !== String(roomId)) return;
 
+      if (payload.headline) {
+        setDemoHeadline(payload.headline);
+      }
       setDemoActivity(payload.message);
       if (typeof payload.step === "number") {
         setDemoStep(payload.step);
@@ -113,29 +119,40 @@ function RoomView() {
       if (payload.phase) {
         setDemoPhase(payload.phase);
       }
+      if (typeof payload.openTasksDrawer === "boolean") {
+        setShowTasks(payload.openTasksDrawer);
+      }
 
       if (payload.phase === "joining") {
         setOnlineHighlight(true);
         if (onlineTimer) window.clearTimeout(onlineTimer);
-        onlineTimer = window.setTimeout(() => setOnlineHighlight(false), 3200);
+        onlineTimer = window.setTimeout(() => setOnlineHighlight(false), 3600);
       }
 
-      if (payload.phase === "synced") {
-        if (payload.targetNoteId) {
-          setRecentlySyncedNoteId(payload.targetNoteId);
-          if (noteSyncTimer) window.clearTimeout(noteSyncTimer);
-          noteSyncTimer = window.setTimeout(() => setRecentlySyncedNoteId(null), 3600);
-        }
-        if (payload.taskUpdated) {
-          setTaskSyncedHighlight(true);
-          if (taskTimer) window.clearTimeout(taskTimer);
-          taskTimer = window.setTimeout(() => setTaskSyncedHighlight(false), 4000);
-        }
+      if (payload.phase === "synced" && payload.targetNoteId) {
+        setRecentlySyncedNoteId(payload.targetNoteId);
+        if (noteSyncTimer) window.clearTimeout(noteSyncTimer);
+        noteSyncTimer = window.setTimeout(() => setRecentlySyncedNoteId(null), 4000);
+      }
+
+      if (payload.targetTaskId) {
+        setRecentlySyncedTaskId(payload.targetTaskId);
+        if (taskHighlightTimer) window.clearTimeout(taskHighlightTimer);
+        taskHighlightTimer = window.setTimeout(() => setRecentlySyncedTaskId(null), 4500);
+      }
+
+      if (payload.taskUpdated) {
+        setTaskSyncedHighlight(true);
+        if (taskTimer) window.clearTimeout(taskTimer);
+        taskTimer = window.setTimeout(() => setTaskSyncedHighlight(false), 4500);
       }
 
       if (idleClearTimer) window.clearTimeout(idleClearTimer);
       if (payload.phase === "ready") {
-        idleClearTimer = window.setTimeout(() => setDemoActivity(null), 7000);
+        idleClearTimer = window.setTimeout(() => {
+          setDemoHeadline(null);
+          setDemoActivity(null);
+        }, 9000);
       }
     };
 
@@ -144,6 +161,7 @@ function RoomView() {
       socket.off("demo_activity", handleDemoActivity);
       if (idleClearTimer) window.clearTimeout(idleClearTimer);
       if (noteSyncTimer) window.clearTimeout(noteSyncTimer);
+      if (taskHighlightTimer) window.clearTimeout(taskHighlightTimer);
       if (onlineTimer) window.clearTimeout(onlineTimer);
       if (taskTimer) window.clearTimeout(taskTimer);
     };
@@ -156,10 +174,13 @@ function RoomView() {
       await roomService.resetDemoRoom(roomId);
       setDemoStep(0);
       setDemoPhase("idle");
+      setDemoHeadline(null);
       setRecentlySyncedNoteId(null);
+      setRecentlySyncedTaskId(null);
       setOnlineHighlight(false);
       setTaskSyncedHighlight(false);
-      setDemoActivity("Demo workspace restored to starter state");
+      setShowTasks(false);
+      setDemoActivity("Demo workspace restored to clean starter state");
     } catch {
       setDemoActivity("Could not reset demo right now");
     } finally {
@@ -256,33 +277,40 @@ function RoomView() {
         />
 
         {room?.isDemo && (
-          <DemoBanner
-            roomId={roomId}
-            isPeerTab={peerTab}
-            hasPeerSession={hasPeerSession}
-            currentStep={demoStep}
-            phase={demoPhase}
-            activityMessage={demoActivity}
-            resetting={resettingDemo}
-            onSimulateTeammate={() =>
-              socket.emit("demo_simulate", { roomId, action: "start" })
-            }
-            onPauseDemo={() =>
-              socket.emit("demo_simulate", { roomId, action: "pause" })
-            }
-            onResumeDemo={() =>
-              socket.emit("demo_simulate", { roomId, action: "resume" })
-            }
-            onOpenSecondTab={(id) =>
-              window.open(`/rooms/${id}?demoPeer=1`, "_blank", "noopener")
-            }
-            onResetDemo={handleResetDemo}
-            onLeaveToSignup={() => {
-              clearAuthStorage();
-              disconnectSocket();
-              navigate("/signup");
-            }}
-          />
+          <motion.div
+            animate={{ marginLeft: showTasks ? 320 : 0 }}
+            transition={{ type: "spring", stiffness: 280, damping: 32 }}
+            style={{ position: "relative", zIndex: 35 }}
+          >
+            <DemoBanner
+              roomId={roomId}
+              isPeerTab={peerTab}
+              hasPeerSession={hasPeerSession}
+              currentStep={demoStep}
+              phase={demoPhase}
+              headline={demoHeadline}
+              activityMessage={demoActivity}
+              resetting={resettingDemo}
+              onSimulateTeammate={() =>
+                socket.emit("demo_simulate", { roomId, action: "start" })
+              }
+              onPauseDemo={() =>
+                socket.emit("demo_simulate", { roomId, action: "pause" })
+              }
+              onResumeDemo={() =>
+                socket.emit("demo_simulate", { roomId, action: "resume" })
+              }
+              onOpenSecondTab={(id) =>
+                window.open(`/rooms/${id}?demoPeer=1`, "_blank", "noopener")
+              }
+              onResetDemo={handleResetDemo}
+              onLeaveToSignup={() => {
+                clearAuthStorage();
+                disconnectSocket();
+                navigate("/signup");
+              }}
+            />
+          </motion.div>
         )}
 
         <div style={{ display: "flex", flex: 1 }}>
@@ -291,6 +319,7 @@ function RoomView() {
             setShowTasks={setShowTasks}
             room={room}
             tasks={tasks}
+            recentlySyncedTaskId={recentlySyncedTaskId}
             createTask={createTask}
             updateTask={updateTask}
             deleteTask={deleteTask}

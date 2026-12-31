@@ -2,13 +2,22 @@ import type { ClientTask, EntityId, UpdateTaskRequest } from "../../../types/con
 
 export interface TaskItemProps {
   task: ClientTask;
+  recentlySynced?: boolean;
   onToggle: (taskId: EntityId, data: UpdateTaskRequest) => Promise<unknown>;
   onDelete: (taskId: EntityId) => Promise<unknown>;
 }
 
-function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
+function TaskItem({
+  task,
+  recentlySynced = false,
+  onToggle,
+  onDelete,
+}: TaskItemProps) {
   return (
-    <div className="task-card" style={{ opacity: task.completed ? 0.6 : 1 }}>
+    <div
+      className={`task-card${recentlySynced ? " task-card-synced" : ""}`}
+      style={{ opacity: task.completed && !recentlySynced ? 0.65 : 1 }}
+    >
       <input
         type="checkbox"
         checked={task.completed}
@@ -42,17 +51,24 @@ function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
         >
           {task.text}
         </p>
-        {task.createdBy?.username && (
-          <p
-            style={{
-              fontSize: "10px",
-              color: "#f97316",
-              fontWeight: 500,
-            }}
-          >
-            {task.createdBy.username}
-          </p>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+          {task.createdBy?.username && (
+            <p
+              style={{
+                fontSize: "10px",
+                color: "#f97316",
+                fontWeight: 500,
+              }}
+            >
+              {task.createdBy.username}
+            </p>
+          )}
+          {recentlySynced && (
+            <span className="task-synced-pill" style={{ marginLeft: 0 }}>
+              Synced live ✓
+            </span>
+          )}
+        </div>
       </div>
       <button
         type="button"

@@ -13,6 +13,7 @@ export interface TaskSidebarProps {
   setShowTasks: Dispatch<SetStateAction<boolean>>;
   room: PopulatedRoomDTO | null;
   tasks: ClientTask[];
+  recentlySyncedTaskId?: EntityId | null;
   createTask: (text: string) => Promise<unknown>;
   updateTask: (taskId: EntityId, data: UpdateTaskRequest) => Promise<unknown>;
   deleteTask: (taskId: EntityId) => Promise<unknown>;
@@ -23,6 +24,7 @@ function TaskSidebar({
   setShowTasks,
   room,
   tasks,
+  recentlySyncedTaskId = null,
   createTask,
   updateTask,
   deleteTask,
@@ -107,6 +109,10 @@ function TaskSidebar({
                 <TaskItem
                   key={task._id}
                   task={task}
+                  recentlySynced={Boolean(
+                    recentlySyncedTaskId &&
+                      String(recentlySyncedTaskId) === String(task._id)
+                  )}
                   onToggle={updateTask}
                   onDelete={deleteTask}
                 />

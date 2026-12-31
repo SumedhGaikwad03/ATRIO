@@ -23,13 +23,10 @@ describe("features/rooms/components/DemoBanner", () => {
     container.remove();
   });
 
-  test("renders Watch Guided Demo, Open 2nd Live Tab, Reset Demo, and 4-step progress strip when idle", () => {
+  test("renders Watch 5-Step Demo, 5 visual step cards, Open 2nd Live Tab, Reset Demo", () => {
     const onSimulateTeammate = jest.fn();
-    const onPauseDemo = jest.fn();
-    const onResumeDemo = jest.fn();
     const onOpenSecondTab = jest.fn();
     const onResetDemo = jest.fn();
-    const onLeaveToSignup = jest.fn();
 
     act(() => {
       root.render(
@@ -39,30 +36,28 @@ describe("features/rooms/components/DemoBanner", () => {
           hasPeerSession={true}
           currentStep={0}
           phase="idle"
+          headline={null}
           activityMessage={null}
           resetting={false}
           onSimulateTeammate={onSimulateTeammate}
-          onPauseDemo={onPauseDemo}
-          onResumeDemo={onResumeDemo}
+          onPauseDemo={jest.fn()}
+          onResumeDemo={jest.fn()}
           onOpenSecondTab={onOpenSecondTab}
           onResetDemo={onResetDemo}
-          onLeaveToSignup={onLeaveToSignup}
+          onLeaveToSignup={jest.fn()}
         />
       );
     });
 
-    expect(container.textContent).toContain("1. Teammate Joins");
-    expect(container.textContent).toContain("4. Try 2 Tabs");
+    expect(container.textContent).toContain("Teammate Joins");
+    expect(container.textContent).toContain("Tasks Sync");
+    expect(container.textContent).toContain("Try 2 Tabs");
 
     const buttons = Array.from(container.querySelectorAll("button"));
-    const watchBtn = buttons.find((b) => b.textContent?.includes("Watch Guided Demo"));
-    const tabBtn = buttons.find((b) => b.textContent?.includes("Open 2nd Live Tab"));
-    const resetBtn = buttons.find((b) => b.textContent?.includes("Reset Demo"));
-
     act(() => {
-      watchBtn?.click();
-      tabBtn?.click();
-      resetBtn?.click();
+      buttons.find((b) => b.textContent?.includes("Watch 5-Step Demo"))?.click();
+      buttons.find((b) => b.textContent?.includes("Open 2nd Live Tab"))?.click();
+      buttons.find((b) => b.textContent?.includes("Reset Demo"))?.click();
     });
 
     expect(onSimulateTeammate).toHaveBeenCalledTimes(1);
@@ -70,7 +65,7 @@ describe("features/rooms/components/DemoBanner", () => {
     expect(onResetDemo).toHaveBeenCalledTimes(1);
   });
 
-  test("switches button between Pause Demo and Resume Demo across active and paused phases", () => {
+  test("switches cleanly between Pause Demo and Resume Demo", () => {
     const onPauseDemo = jest.fn();
     const onResumeDemo = jest.fn();
 
@@ -80,9 +75,10 @@ describe("features/rooms/components/DemoBanner", () => {
           roomId="room-demo-1"
           isPeerTab={false}
           hasPeerSession={true}
-          currentStep={2}
-          phase="editing"
-          activityMessage="Step 2 of 4: Maya opened a live edit lock"
+          currentStep={4}
+          phase="tasks"
+          headline="Step 4 of 5 · Shared Task Completed Live"
+          activityMessage="Look at the Tasks drawer"
           resetting={false}
           onSimulateTeammate={jest.fn()}
           onPauseDemo={onPauseDemo}
@@ -94,11 +90,10 @@ describe("features/rooms/components/DemoBanner", () => {
       );
     });
 
-    const pauseBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Pause Demo")
-    );
     act(() => {
-      pauseBtn?.click();
+      Array.from(container.querySelectorAll("button"))
+        .find((b) => b.textContent?.includes("Pause Demo"))
+        ?.click();
     });
     expect(onPauseDemo).toHaveBeenCalledTimes(1);
 
@@ -108,9 +103,10 @@ describe("features/rooms/components/DemoBanner", () => {
           roomId="room-demo-1"
           isPeerTab={false}
           hasPeerSession={true}
-          currentStep={2}
+          currentStep={4}
           phase="paused"
-          activityMessage="Paused at Step 2 of 4"
+          headline="Walkthrough Paused (Step 4 of 5)"
+          activityMessage="Paused"
           resetting={false}
           onSimulateTeammate={jest.fn()}
           onPauseDemo={onPauseDemo}
@@ -122,11 +118,10 @@ describe("features/rooms/components/DemoBanner", () => {
       );
     });
 
-    const resumeBtn = Array.from(container.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Resume Demo")
-    );
     act(() => {
-      resumeBtn?.click();
+      Array.from(container.querySelectorAll("button"))
+        .find((b) => b.textContent?.includes("Resume Demo"))
+        ?.click();
     });
     expect(onResumeDemo).toHaveBeenCalledTimes(1);
   });

@@ -19,7 +19,7 @@ import { MAX_ACTIVE_DEMO_ROOMS } from "../services/demoSeed.js";
 import { initSocket, resetIOForTests } from "../socket.js";
 import { socketDemoSimulateSchema } from "../types/contracts/index.js";
 
-describe("backend one-click live demo sandbox & simulator", () => {
+describe("backend one-click live demo sandbox & 5-step simulator", () => {
   beforeEach(() => {
     process.env.JWT_SECRET = "demo-test-secret";
     process.env.USER_LIMIT_ENABLED = "false";
@@ -44,7 +44,7 @@ describe("backend one-click live demo sandbox & simulator", () => {
     expect(hasTtlIndex(Room.schema.indexes() as never)).toBe(true);
     expect(hasTtlIndex(Note.schema.indexes() as never)).toBe(true);
     expect(hasTtlIndex(Task.schema.indexes() as never)).toBe(true);
-    expect(socketDemoSimulateSchema.safeParse({ roomId: "r1" }).success).toBe(true);
+    expect(socketDemoSimulateSchema.safeParse({ roomId: "r1", action: "pause" }).success).toBe(true);
     expect(socketDemoSimulateSchema.safeParse({ roomId: "" }).success).toBe(false);
   });
 
@@ -90,7 +90,7 @@ describe("backend one-click live demo sandbox & simulator", () => {
     }
   });
 
-  test("triggerDemoSimulation ignores regular rooms and executes + cleans up demo simulation cleanly", async () => {
+  test("triggerDemoSimulation walks all 5 steps including live Tasks drawer sync, Pause/Resume, and cleanup", async () => {
     jest.useFakeTimers();
 
     const emitted: Array<{ event: string; payload: unknown }> = [];
@@ -102,16 +102,13 @@ describe("backend one-click live demo sandbox & simulator", () => {
       })),
     } as never;
 
-    // Non-demo room should never start simulation
     jest.spyOn(Room, "findById").mockReturnValueOnce({
       select: jest.fn().mockReturnValue({
         lean: jest.fn().mockResolvedValue({ _id: "r1", isDemo: false, members: ["u1", "u2"] }),
       }),
     } as never);
-    const nonDemoStarted = await triggerDemoSimulation(fakeIo, "r1", "u1");
-    expect(nonDemoStarted).toBe(false);
+    expect(await triggerDemoSimulation(fakeIo, "r1", "u1")).toBe(false);
 
-    // Demo room runs live sequence
     jest.spyOn(Room, "findById").mockReturnValueOnce({
       select: jest.fn().mockReturnValue({
         lean: jest.fn().mockResolvedValue({ _id: "r-demo", isDemo: true, members: ["u1", "maya-1"] }),
@@ -132,14 +129,35 @@ describe("backend one-click live demo sandbox & simulator", () => {
         createdAt: new Date("2026-01-01T00:00:00.000Z"),
       }),
     } as never);
+
+    const mockOpenTask = {
+      _id: "t-demo",
+      room: "r-demo",
+      text: "Verify REST persistence + Socket.io broadcast sync",
+      completed: false,
+      createdBy: "maya-1",
+      completedAt: null,
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+      save: jest.fn().mockResolvedValue(undefined),
+      populate: jest.fn().mockResolvedValue({
+        _id: "t-demo",
+        room: "r-demo",
+        text: "Verify REST persistence + Socket.io broadcast sync",
+        completed: true,
+        createdBy: { _id: "maya-1", username: "maya_abcd" },
+        completedAt: new Date("2026-01-01T00:01:00.000Z"),
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        updatedAt: new Date("2026-01-01T00:01:00.000Z"),
+      }),
+    };
     jest.spyOn(Task, "findOne").mockReturnValue({
-      sort: jest.fn().mockResolvedValue(null),
+      sort: jest.fn().mockResolvedValue(mockOpenTask),
     } as never);
 
-    const started = await triggerDemoSimulation(fakeIo, "r-demo", "u1");
-    expect(started).toBe(true);
+    expect(await triggerDemoSimulation(fakeIo, "r-demo", "u1")).toBe(true);
 
-    // Step 1 (~150ms): Teammate joins
+    // Step 1: Teammate Joins
     await jest.advanceTimersByTimeAsync(200);
     expect(getOnlineUsers("r-demo")).toEqual(["maya-1"]);
     expect(
@@ -151,8 +169,8 @@ describe("backend one-click live demo sandbox & simulator", () => {
       )
     ).toBe(true);
 
-    // Step 2 (+3800ms): Edit lock illuminated
-    await jest.advanceTimersByTimeAsync(3850);
+    // Step 2: Edit Lock
+    await jest.advanceTimersByTimeAsync(4250);
     expect(
       emitted.some(
         (e) =>
@@ -161,34 +179,46 @@ describe("backend one-click live demo sandbox & simulator", () => {
       )
     ).toBe(true);
 
-    // Pause mid-walkthrough and verify Step 3 does NOT fire until resumed
-    const paused = await triggerDemoSimulation(fakeIo, "r-demo", "u1", {
-      action: "pause",
-    });
-    expect(paused).toBe(true);
-    await jest.advanceTimersByTimeAsync(5000);
+    // Pause stops Step 3 from running until Resume
+    expect(
+      await triggerDemoSimulation(fakeIo, "r-demo", "u1", { action: "pause" })
+    ).toBe(true);
+    await jest.advanceTimersByTimeAsync(6000);
     expect(emitted.some((e) => e.event === "note_updated")).toBe(false);
 
-    // Resume and watch Step 3 save note + Step 4 finish
-    const resumed = await triggerDemoSimulation(fakeIo, "r-demo", "u1", {
-      action: "resume",
-    });
-    expect(resumed).toBe(true);
+    // Resume -> Step 3 (Note Sync)
+    expect(
+      await triggerDemoSimulation(fakeIo, "r-demo", "u1", { action: "resume" })
+    ).toBe(true);
     await jest.advanceTimersByTimeAsync(750);
     expect(emitted.some((e) => e.event === "note_updated")).toBe(true);
 
-    await jest.advanceTimersByTimeAsync(3850);
+    // Step 4 -> Opens Tasks Drawer & updates task cleanly
+    await jest.advanceTimersByTimeAsync(4250);
+    expect(
+      emitted.some(
+        (e) =>
+          e.event === "demo_activity" &&
+          (e.payload as { step?: number; openTasksDrawer?: boolean }).step === 4 &&
+          (e.payload as { openTasksDrawer?: boolean }).openTasksDrawer === true
+      )
+    ).toBe(true);
+
+    await jest.advanceTimersByTimeAsync(1150);
+    expect(emitted.some((e) => e.event === "task_updated")).toBe(true);
+
+    // Step 5 -> Ready
+    await jest.advanceTimersByTimeAsync(4150);
     expect(getOnlineUsers("r-demo")).toEqual([]);
     expect(
       emitted.some(
         (e) =>
           e.event === "demo_activity" &&
-          (e.payload as { step?: number; phase?: string }).step === 4 &&
+          (e.payload as { step?: number; phase?: string }).step === 5 &&
           (e.payload as { phase?: string }).phase === "ready"
       )
     ).toBe(true);
 
-    // Cancelling cleans up safely even if called repeatedly
     cancelDemoSimulation("r-demo");
     expect(getOnlineUsers("r-demo")).toEqual([]);
   });

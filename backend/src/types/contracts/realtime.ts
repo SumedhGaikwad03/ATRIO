@@ -37,16 +37,20 @@ export type DemoStepPhase =
   | "joining"
   | "editing"
   | "synced"
+  | "tasks"
   | "ready"
   | "paused";
 
 export interface DemoActivityPayload {
   roomId: EntityId;
+  headline?: string;
   message: string;
   step?: number;
   totalSteps?: number;
   phase?: DemoStepPhase;
   targetNoteId?: EntityId;
+  targetTaskId?: EntityId;
+  openTasksDrawer?: boolean;
   taskUpdated?: boolean;
 }
 
